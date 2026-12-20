@@ -101,6 +101,8 @@ Official prebuilt binaries and `SHA256SUMS` are published only on [GitHub Releas
 
 Full walkthroughs and examples live in [docs/cli-and-tui.md](docs/cli-and-tui.md) and [docs/configuration.md](docs/configuration.md). To inspect your machine without API keys, run `ripcord doctor --json` or `ripcord self-check`.
 
+**Wiki (roadmap & integrations):** [Skydive deep-dive, improvement map, Rust UI blueprint and Vovy/ChatGPT-Codex integration](docs/wiki/Home.md).
+
 ---
 
 ## Architecture
