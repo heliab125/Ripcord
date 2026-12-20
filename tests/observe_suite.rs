@@ -351,6 +351,42 @@ fn observe_only_print_config_and_codex_connect_use_observe_args() {
         .filter_map(toml::Value::as_str)
         .collect();
     assert_eq!(args, ["mcp", "--observe-only", "--headless"]);
+
+    // Switching an existing managed entry must update its args instead of reporting
+    // AlreadyConnected and leaving the old mode active.
+    let switched = connect(&["--json", "connect", "codex", "--observe-only"]);
+    assert!(
+        switched.status.success(),
+        "{}",
+        String::from_utf8_lossy(&switched.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&switched.stdout).unwrap(),
+        json!("updated")
+    );
+    let config = std::fs::read_to_string(codex_home.join("config.toml")).unwrap();
+    let parsed: toml::Value = toml::from_str(&config).unwrap();
+    let args: Vec<&str> = parsed["mcp_servers"]["ripcord"]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    assert_eq!(args, ["mcp", "--observe-only"]);
+    let same = connect(&["--json", "connect", "codex", "--observe-only"]);
+    assert!(same.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&same.stdout).unwrap(),
+        json!("already_connected")
+    );
+    let dry = connect(&["--json", "connect", "codex", "--headless", "--dry-run"]);
+    assert!(dry.status.success());
+    let dry_json: Value = serde_json::from_slice(&dry.stdout).unwrap();
+    assert_eq!(dry_json["outcome"], "updated");
+    assert_eq!(dry_json["changed"], true);
+    let still = std::fs::read_to_string(codex_home.join("config.toml")).unwrap();
+    assert_eq!(still, config);
+
     let removed = connect(&["--json", "disconnect", "codex"]);
     assert!(removed.status.success());
     let after = std::fs::read_to_string(codex_home.join("config.toml")).unwrap();

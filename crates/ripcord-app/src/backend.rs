@@ -480,6 +480,7 @@ pub fn spawn_connect(
                 serde_json::from_str(&output.stdout).unwrap_or(Value::String(output.stdout));
             let summary = match value.as_str() {
                 Some("added") => "Entrada adicionada".to_owned(),
+                Some("updated") => "Entrada atualizada (modo alterado)".to_owned(),
                 Some("already_connected") => "Já estava conectado".to_owned(),
                 Some("removed") => "Entrada removida".to_owned(),
                 Some("already_disconnected") => "Nada para remover".to_owned(),

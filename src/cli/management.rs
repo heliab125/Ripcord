@@ -219,7 +219,7 @@ pub async fn dispatch_management(
                     "outcome": outcome,
                     "dry_run": true,
                     "path": path,
-                    "changed": matches!(outcome, ConnectOutcome::Added | ConnectOutcome::Removed),
+                    "changed": matches!(outcome, ConnectOutcome::Added | ConnectOutcome::Updated | ConnectOutcome::Removed),
                 }))?
             } else {
                 to_value(outcome)?

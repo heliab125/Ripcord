@@ -29,6 +29,7 @@ pub struct ConnectOptions {
 #[serde(rename_all = "snake_case")]
 pub enum ConnectOutcome {
     Added,
+    Updated,
     AlreadyConnected,
     Removed,
     AlreadyDisconnected,
@@ -169,19 +170,24 @@ fn update(
             options.observe_only,
         )?,
     };
-    let Some(next) = next else {
+    let Some((next, updated)) = next else {
         return Ok(if binary.is_some() {
             ConnectOutcome::AlreadyConnected
         } else {
             ConnectOutcome::AlreadyDisconnected
         });
     };
-    if options.dry_run {
-        return Ok(if binary.is_some() {
-            ConnectOutcome::Added
+    let outcome = if binary.is_some() {
+        if updated {
+            ConnectOutcome::Updated
         } else {
-            ConnectOutcome::Removed
-        });
+            ConnectOutcome::Added
+        }
+    } else {
+        ConnectOutcome::Removed
+    };
+    if options.dry_run {
+        return Ok(outcome);
     }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -207,11 +213,7 @@ fn update(
         let _ = fs::remove_file(tmp);
     }
     result?;
-    Ok(if binary.is_some() {
-        ConnectOutcome::Added
-    } else {
-        ConnectOutcome::Removed
-    })
+    Ok(outcome)
 }
 
 fn our_executable(command: &str) -> bool {
@@ -277,7 +279,7 @@ fn edit_json(
     binary: Option<&str>,
     headless: bool,
     observe_only: bool,
-) -> io::Result<Option<String>> {
+) -> io::Result<Option<(String, bool)>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
     if let Some(command) = binary {
@@ -286,12 +288,28 @@ fn edit_json(
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .ok_or(io::ErrorKind::InvalidData)?;
-        if servers.contains_key("ripcord") {
-            return Ok(None);
+        let desired = mcp_args(headless, observe_only);
+        if let Some(existing) = servers.get("ripcord") {
+            if !is_managed_standard(existing) {
+                return Ok(None);
+            }
+            let current = existing["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>();
+            if current.as_slice() == desired {
+                return Ok(None);
+            }
+            if let Some(entry) = servers.get_mut("ripcord").and_then(Value::as_object_mut) {
+                entry.insert("args".into(), json!(desired));
+            }
+            return Ok(Some((serde_json::to_string_pretty(&root)? + "\n", true)));
         }
         servers.insert(
             "ripcord".into(),
-            json!({"command":command,"args":mcp_args(headless, observe_only)}),
+            json!({"command":command,"args":desired}),
         );
     } else {
         let Some(servers) = map.get_mut(key).and_then(Value::as_object_mut) else {
@@ -305,7 +323,7 @@ fn edit_json(
             map.remove(key);
         }
     }
-    Ok(Some(serde_json::to_string_pretty(&root)? + "\n"))
+    Ok(Some((serde_json::to_string_pretty(&root)? + "\n", false)))
 }
 
 fn edit_opencode_json(
@@ -313,7 +331,7 @@ fn edit_opencode_json(
     binary: Option<&str>,
     headless: bool,
     observe_only: bool,
-) -> io::Result<Option<String>> {
+) -> io::Result<Option<(String, bool)>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
     if let Some(command) = binary {
@@ -327,11 +345,30 @@ fn edit_opencode_json(
             .or_insert_with(|| json!({}))
             .as_object_mut()
             .ok_or(io::ErrorKind::InvalidData)?;
-        if servers.contains_key("ripcord") {
-            return Ok(None);
+        let desired = mcp_args(headless, observe_only);
+        if let Some(existing) = servers.get("ripcord") {
+            if !is_managed_opencode(existing) {
+                return Ok(None);
+            }
+            let current = existing["command"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .skip(1)
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>();
+            if current.as_slice() == desired {
+                return Ok(None);
+            }
+            if let Some(entry) = servers.get_mut("ripcord").and_then(Value::as_object_mut) {
+                let mut argv = vec![json!(command)];
+                argv.extend(desired.iter().map(|arg| json!(arg)));
+                entry.insert("command".into(), Value::Array(argv));
+            }
+            return Ok(Some((serde_json::to_string_pretty(&root)? + "\n", true)));
         }
         let mut argv = vec![json!(command)];
-        argv.extend(mcp_args(headless, observe_only).iter().map(|arg| json!(arg)));
+        argv.extend(desired.iter().map(|arg| json!(arg)));
         servers.insert(
             "ripcord".into(),
             json!({"type":"local","command":argv}),
@@ -354,7 +391,7 @@ fn edit_opencode_json(
             map.remove("mcp");
         }
     }
-    Ok(Some(serde_json::to_string_pretty(&root)? + "\n"))
+    Ok(Some((serde_json::to_string_pretty(&root)? + "\n", false)))
 }
 
 fn edit_toml(
@@ -362,7 +399,7 @@ fn edit_toml(
     binary: Option<&str>,
     headless: bool,
     observe_only: bool,
-) -> io::Result<Option<String>> {
+) -> io::Result<Option<(String, bool)>> {
     let mut doc = raw
         .parse::<DocumentMut>()
         .map_err(|_| io::ErrorKind::InvalidData)?;
@@ -372,13 +409,38 @@ fn edit_toml(
             .or_insert(Item::Table(Table::new()))
             .as_table_like_mut()
             .ok_or(io::ErrorKind::InvalidData)?;
-        if servers.contains_key("ripcord") {
-            return Ok(None);
+        let desired = mcp_args(headless, observe_only);
+        if let Some(existing) = servers.get("ripcord") {
+            if !is_managed_toml(existing) {
+                return Ok(None);
+            }
+            let current = existing
+                .as_table_like()
+                .and_then(|table| table.get("args"))
+                .and_then(Item::as_value)
+                .and_then(toml_edit::Value::as_array)
+                .map(|array| {
+                    array
+                        .iter()
+                        .filter_map(toml_edit::Value::as_str)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if current.as_slice() == desired {
+                return Ok(None);
+            }
+            if let Some(table) = servers.get_mut("ripcord").and_then(Item::as_table_like_mut) {
+                table.insert(
+                    "args",
+                    toml_edit::value(desired.iter().copied().collect::<toml_edit::Array>()),
+                );
+            }
+            return Ok(Some((doc.to_string(), true)));
         }
         let mut entry = Table::new();
         entry["command"] = toml_edit::value(command);
         entry["args"] = toml_edit::value(
-            mcp_args(headless, observe_only)
+            desired
                 .iter()
                 .copied()
                 .collect::<toml_edit::Array>(),
@@ -396,7 +458,7 @@ fn edit_toml(
             doc.remove("mcp_servers");
         }
     }
-    Ok(Some(doc.to_string()))
+    Ok(Some((doc.to_string(), false)))
 }
 
 #[cfg(test)]
@@ -484,6 +546,128 @@ mod tests {
             ConnectOutcome::Removed
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), "# keep\n[mcp_servers.other]\ncommand = 'keep'\n");
+    }
+
+    #[test]
+    fn switching_mode_updates_managed_entries_and_keeps_custom_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let program = exe.to_str().unwrap();
+        let options = |headless: bool, observe_only: bool, dry_run: bool| ConnectOptions {
+            headless,
+            dry_run,
+            observe_only,
+        };
+
+        // Codex TOML
+        let path = dir.path().join("codex.toml");
+        fs::write(&path, "# keep\n[mcp_servers.other]\ncommand = 'keep'\n").unwrap();
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options(false, false, false))
+                .unwrap(),
+            ConnectOutcome::Added
+        );
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options(false, true, false))
+                .unwrap(),
+            ConnectOutcome::Updated
+        );
+        let raw = fs::read_to_string(&path).unwrap();
+        let cfg = toml::from_str::<toml::Value>(&raw).unwrap();
+        let args: Vec<&str> = cfg["mcp_servers"]["ripcord"]["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect();
+        assert_eq!(args, ["mcp", "--observe-only"]);
+        assert_eq!(cfg["mcp_servers"]["other"]["command"].as_str(), Some("keep"));
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options(false, true, false))
+                .unwrap(),
+            ConnectOutcome::AlreadyConnected
+        );
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options(true, true, true))
+                .unwrap(),
+            ConnectOutcome::Updated
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+        // Custom entries are never rewritten.
+        fs::write(
+            &path,
+            format!(
+                "[mcp_servers.ripcord]\ncommand = '{program}'\nargs = [\"mcp\", \"--custom\"]\n"
+            ),
+        )
+        .unwrap();
+        let custom = fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options(false, true, false))
+                .unwrap(),
+            ConnectOutcome::AlreadyConnected
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), custom);
+
+        // JSON standard hosts (Claude Code / Cursor)
+        for host in [HostKind::ClaudeCode, HostKind::Cursor] {
+            let path = dir.path().join(format!("{host:?}.json"));
+            fs::write(
+                &path,
+                serde_json::json!({"env": {"KEEP": "1"}, "mcpServers": {"other": {"command": "keep"}}})
+                    .to_string(),
+            )
+            .unwrap();
+            assert_eq!(
+                connect_with_options(host, &exe, Some(&path), options(false, false, false)).unwrap(),
+                ConnectOutcome::Added
+            );
+            assert_eq!(
+                connect_with_options(host, &exe, Some(&path), options(false, true, false)).unwrap(),
+                ConnectOutcome::Updated
+            );
+            let cfg: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert_eq!(cfg["env"]["KEEP"], "1");
+            assert_eq!(
+                cfg["mcpServers"]["ripcord"],
+                serde_json::json!({"command": program, "args": ["mcp", "--observe-only"]})
+            );
+            assert_eq!(cfg["mcpServers"]["other"]["command"], "keep");
+            assert_eq!(
+                connect_with_options(host, &exe, Some(&path), options(true, false, false)).unwrap(),
+                ConnectOutcome::Updated
+            );
+            let cfg: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert_eq!(
+                cfg["mcpServers"]["ripcord"]["args"],
+                serde_json::json!(["mcp", "--headless"])
+            );
+        }
+
+        // OpenCode command array
+        let path = dir.path().join("opencode.json");
+        fs::write(&path, serde_json::json!({"env": {"KEEP": "1"}}).to_string()).unwrap();
+        assert_eq!(
+            connect_with_options(HostKind::OpenCode, &exe, Some(&path), options(false, false, false))
+                .unwrap(),
+            ConnectOutcome::Added
+        );
+        assert_eq!(
+            connect_with_options(HostKind::OpenCode, &exe, Some(&path), options(false, true, false))
+                .unwrap(),
+            ConnectOutcome::Updated
+        );
+        let cfg: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(cfg["env"]["KEEP"], "1");
+        assert_eq!(
+            cfg["mcp"]["servers"]["ripcord"],
+            serde_json::json!({"type": "local", "command": [program, "mcp", "--observe-only"]})
+        );
+        assert_eq!(
+            connect_with_options(HostKind::OpenCode, &exe, Some(&path), options(false, true, false))
+                .unwrap(),
+            ConnectOutcome::AlreadyConnected
+        );
     }
 
     #[test]
