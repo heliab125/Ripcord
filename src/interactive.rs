@@ -1,6 +1,6 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 
-use deskdive::{
+use ripcord::{
     control::{CommandOutcome, ControlError, ControlHandle, SessionEvent, SessionState},
     daemon::IpcRequest,
     host::{Host, IpcHost},
@@ -15,7 +15,7 @@ use super::Error;
 fn console() -> io::Result<mpsc::Receiver<io::Result<String>>> {
     let (tx, rx) = mpsc::channel(8);
     std::thread::Builder::new()
-        .name("deskdive-stdin".into())
+        .name("ripcord-stdin".into())
         .spawn(move || {
             for line in io::stdin().lock().lines() {
                 let failed = line.is_err();

@@ -165,7 +165,7 @@ impl ProfileConfig {
             "qwen-omni-realtime" => "DASHSCOPE_API_KEY",
             "anthropic" => "ANTHROPIC_API_KEY",
             "cerebras" => "CEREBRAS_API_KEY",
-            "aggregate" => "DESKDIVE_ROUTER_KEY",
+            "aggregate" => "RIPCORD_ROUTER_KEY",
             // Compatible local servers commonly run without authentication.
             // Never send the default OpenAI key to a custom compatible host.
             "openai-compat"
@@ -284,7 +284,7 @@ fn secret(variable: &str) -> Option<Secret> {
         .filter(|s| !s.trim().is_empty())
         .or_else(|| {
             let home = env::home_dir()?;
-            crate::config::EnvFileStore::new(home.join(".config/deskdive/env"))
+            crate::config::EnvFileStore::new(home.join(".config/ripcord/env"))
                 .lookup(variable)
                 .ok()
                 .flatten()

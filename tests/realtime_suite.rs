@@ -2,7 +2,7 @@
 use std::{sync::Arc, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use deskdive::{
+use ripcord::{
     config::{AppConfig, EnvFileStore},
     control::{ExecutionMode, ResultMsg},
     desktop::{Observation, Rect},
@@ -151,11 +151,11 @@ async fn accept(listener: &TcpListener, path: &str, header: Option<&str>) -> Soc
         let google = req.headers().get("x-goog-api-key");
         match header {
             Some("google") => {
-                assert_eq!(google.unwrap(), "deskdive");
+                assert_eq!(google.unwrap(), "ripcord");
                 assert!(auth.is_none());
             }
             Some("bearer") => {
-                assert_eq!(auth.unwrap(), "Bearer deskdive");
+                assert_eq!(auth.unwrap(), "Bearer ripcord");
                 assert!(google.is_none());
             }
             _ => assert!(auth.is_none() && google.is_none()),

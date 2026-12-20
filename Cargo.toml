@@ -1,11 +1,11 @@
 [package]
-name = "deskdive"
+name = "ripcord"
 version = "0.4.1"
 edition = "2024"
 rust-version = "1.89"
-description = "Native Rust real-time voice and vision desktop control agent"
-repository = "https://github.com/lymvista/DeskDive"
-homepage = "https://lymvista.github.io/DeskDive/"
+description = "Ripcord: native Rust real-time voice and vision desktop control agent (fork of DeskDive)"
+repository = "https://github.com/heliab125/Ripcord"
+homepage = "https://heliab125.github.io/Ripcord/"
 license = "MIT OR Apache-2.0"
 
 [features]

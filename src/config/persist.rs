@@ -183,7 +183,7 @@ pub fn save_model_edit(path: &Path, edit: ModelEdit) -> io::Result<AppConfig> {
     if !super::is_v1(&doc) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Run `deskdive config migrate --preview` before editing legacy configuration",
+            "Run `ripcord config migrate --preview` before editing legacy configuration",
         ));
     }
     let current = AppConfig::from_toml_str(&source)
@@ -334,7 +334,7 @@ pub fn save_recording_settings(path: &Path, settings: &RecordingSettings) -> io:
     if !super::is_v1(&doc) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "Run `deskdive config migrate --preview` before editing legacy configuration",
+            "Run `ripcord config migrate --preview` before editing legacy configuration",
         ));
     }
     AppConfig::from_toml_str(&source)
@@ -406,10 +406,10 @@ mod tests {
         .unwrap_err();
         assert!(
             err.to_string()
-                .contains("deskdive config migrate --preview")
+                .contains("ripcord config migrate --preview")
         );
 
-        let path = dir.path().join("deskdive.toml");
+        let path = dir.path().join("ripcord.toml");
         fs::write(
             &path,
             "# keep top comment\nversion = 1\n[routing]\nbrain = \"disabled\"\n[control]\npacing = \"fast\" # keep control\n",

@@ -1,8 +1,8 @@
-# Contributing to DeskDive
+# Contributing to Ripcord
 
-DeskDive is built around a small core (~13-18 MB single native binary across macOS, Windows, and Linux) and fast iteration. Because the primary maintainer's workstation runs Linux X11, community contributions across macOS, Windows, Wayland compositors, and local model setups are essential. See [`GOVERNANCE.md`](GOVERNANCE.md) for priority platform areas and the path to becoming a Triage Collaborator or Platform Maintainer.
+Ripcord is built around a small core (~13-18 MB single native binary across macOS, Windows, and Linux) and fast iteration. Because the primary maintainer's workstation runs Linux X11, community contributions across macOS, Windows, Wayland compositors, and local model setups are essential. See [`GOVERNANCE.md`](GOVERNANCE.md) for priority platform areas and the path to becoming a Triage Collaborator or Platform Maintainer.
 
-DeskDive follows a **focused direct PRs, design-first for major changes, and strict merge bar** workflow: small verified fixes are lightweight to open, while larger architectural changes should be aligned before writing code, and safety, licensing, binary-size, and verification standards before merge remain strict.
+Ripcord follows a **focused direct PRs, design-first for major changes, and strict merge bar** workflow: small verified fixes are lightweight to open, while larger architectural changes should be aligned before writing code, and safety, licensing, binary-size, and verification standards before merge remain strict.
 
 ## Before opening a pull request
 
@@ -17,7 +17,7 @@ You do not need prior issue approval before opening a PR for:
 
 ### Discuss first (required for major changes)
 
-Before writing code for any of the following, open a short Issue or [Discussion](https://github.com/lymvista/DeskDive/discussions) first to align on design, scope, and safety boundaries:
+Before writing code for any of the following, open a short Issue or [Discussion](https://github.com/heliab125/Ripcord/discussions) first to align on design, scope, and safety boundaries:
 
 - New display, input, or audio backends
 - Changes to core traits ([`DesktopBackend`](src/desktop/mod.rs), [`Overlay`](src/overlay/mod.rs), [`AudioBackend`](src/audio/mod.rs), [`Brain` / `Motor` / `Verify`](src/models/mod.rs))
@@ -33,22 +33,22 @@ Unsolicited badge-only edits, drive-by repo-wide formatting sweeps, speculative 
 
 ### Questions and setup help
 
-Use [GitHub Discussions](https://github.com/lymvista/DeskDive/discussions) for installation questions, routing configs, and local model setups instead of opening an issue.
+Use [GitHub Discussions](https://github.com/heliab125/Ripcord/discussions) for installation questions, routing configs, and local model setups instead of opening an issue.
 
 Community expectations are in the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Your first pull request
 
-DeskDive uses the fork-and-pull-request workflow: submit changes from your own fork, then open a pull request against `main`. Work on one issue at a time: one branch and one pull request per issue.
+Ripcord uses the fork-and-pull-request workflow: submit changes from your own fork, then open a pull request against `main`. Work on one issue at a time: one branch and one pull request per issue.
 
 ### 1. Fork, clone, and add upstream
 
-Fork [DeskDive](https://github.com/lymvista/DeskDive) and clone your fork, then track the original repository as `upstream`:
+Fork [Ripcord](https://github.com/heliab125/Ripcord) and clone your fork, then track the original repository as `upstream`:
 
 ```sh
-git clone https://github.com/<your-username>/DeskDive.git
-cd DeskDive
-git remote add upstream https://github.com/lymvista/DeskDive.git
+git clone https://github.com/<your-username>/Ripcord.git
+cd Ripcord
+git remote add upstream https://github.com/heliab125/Ripcord.git
 git fetch upstream
 ```
 
@@ -65,7 +65,7 @@ If `upstream/main` moves while you work, `git fetch upstream` and `git rebase up
 
 ### 3. Open the pull request, then resync
 
-Open a pull request from your fork's branch to `lymvista/DeskDive` on `main`, completing the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). After it merges, refresh `main` before starting the next issue:
+Open a pull request from your fork's branch to `heliab125/Ripcord` on `main`, completing the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). After it merges, refresh `main` before starting the next issue:
 
 ```sh
 git switch main
@@ -77,7 +77,7 @@ git push origin main
 
 ## AI-assisted contributions
 
-**AI-assisted and AI-written code is welcome.** DeskDive evaluates contributions by working behavior, narrow scope, and verification results, not by which editor or model helped write the patch.
+**AI-assisted and AI-written code is welcome.** Ripcord evaluates contributions by working behavior, narrow scope, and verification results, not by which editor or model helped write the patch.
 
 Every PR using AI tools must meet the same standards:
 
@@ -89,7 +89,7 @@ Untested PRs (whether human- or AI-written), or diffs padded with unrelated defe
 
 ## Review cadence and community testing
 
-- DeskDive reviews and merges PRs on a regular cadence aligned with the active release milestone, prioritizing focused bug fixes and verified real-hardware platform fixes.
+- Ripcord reviews and merges PRs on a regular cadence aligned with the active release milestone, prioritizing focused bug fixes and verified real-hardware platform fixes.
 - Passing CI and local tests are the entry floor for review, not the merge bar by themselves; every PR is also checked for architectural fit, fail-closed defaults, scope discipline, accurate docs/disclosures, and effective regression tests.
 - Keep diffs small and focused; split structural refactors from behavior changes so reviews converge cleanly.
 - Avoid stacking multiple overlapping PRs in review at once; let active review loops converge before opening more large PRs.
@@ -110,7 +110,7 @@ Untested PRs (whether human- or AI-written), or diffs padded with unrelated defe
   parsing. Offload blocking OS or subprocess calls with `spawn_blocking`.
 - Keep platform code in target-specific modules. Gate Wayland and compositor
   support behind `--features wayland`. Report unsupported capabilities in
-  `Capabilities` and `deskdive doctor`.
+  `Capabilities` and `ripcord doctor`.
 - Keep IPC messages and cross-surface action schemas backwards-compatible, or
   explicitly negotiate capabilities so older daemons do not silently ignore new
   fields.
@@ -130,9 +130,9 @@ Untested PRs (whether human- or AI-written), or diffs padded with unrelated defe
   MCP requests, model output, and synthetic input must never bypass this gate.
 - Exclude the HUD from screenshots and restore it after capture, including on
   error or cancellation.
-- Keep docs, `deskdive.example.toml`, and privacy or local-first disclosures
+- Keep docs, `ripcord.example.toml`, and privacy or local-first disclosures
   accurate for actual runtime defaults, model roles, and remote endpoints.
-- `deskdive mcp` owns stdin and stdout. Write only newline-delimited JSON-RPC
+- `ripcord mcp` owns stdin and stdout. Write only newline-delimited JSON-RPC
   to stdout, send diagnostics to stderr, and never prompt on a TTY.
 - External command backends are opt-in through validated local TOML. Pass
   arguments as argv arrays and forbid `sh -c` interpolation. Bound execution
@@ -157,7 +157,7 @@ xvfb-run -a cargo test --locked
 xvfb-run -a cargo test --locked --features wayland
 ```
 
-Write regression tests that fail on pre-fix code and mirror real OS metadata when testing platform behavior. For OS-only test files with platform-specific imports or helpers, put `#![cfg(target_os = "...")]` at the crate root. In CLI tests, clear inherited environment variables that can change behavior (for example, `DESKDIVE_SESSION`). Keep revisions focused on the fix without accumulating unrelated refactors or dead helpers.
+Write regression tests that fail on pre-fix code and mirror real OS metadata when testing platform behavior. For OS-only test files with platform-specific imports or helpers, put `#![cfg(target_os = "...")]` at the crate root. In CLI tests, clear inherited environment variables that can change behavior (for example, `RIPCORD_SESSION`). Keep revisions focused on the fix without accumulating unrelated refactors or dead helpers.
 
 Report the OS, hardware or compositor, and observed before/after results for real desktop testing. Include exact commands and results for automated tests, builds, and lints, and state clearly what remains unverified. Never commit API keys, model weights, virtual environments, or private screen recordings.
 

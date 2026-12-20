@@ -3,63 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DeskDive v0.4.0: arquitetura, atualização e próximos passos | DeskDive</title>
-  <meta name="description" content="Resumo das mudanças no DeskDive v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
-  <link rel="canonical" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/pt-br/">
-  <link rel="alternate" hreflang="en" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/">
-  <link rel="alternate" hreflang="zh-CN" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/zh-cn/">
-  <link rel="alternate" hreflang="ja" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ja/">
-  <link rel="alternate" hreflang="ko" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ko/">
-  <link rel="alternate" hreflang="es" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/es/">
-  <link rel="alternate" hreflang="pt-BR" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/pt-br/">
-  <link rel="alternate" hreflang="ru" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ru/">
-  <link rel="alternate" hreflang="x-default" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/">
-  <link rel="alternate" type="text/plain" href="https://lymvista.github.io/DeskDive/llms-full.txt" title="DeskDive Full LLM Context">
+  <title>Ripcord v0.4.0: arquitetura, atualização e próximos passos | Ripcord</title>
+  <meta name="description" content="Resumo das mudanças no Ripcord v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
+  <link rel="canonical" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/pt-br/">
+  <link rel="alternate" hreflang="en" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/">
+  <link rel="alternate" hreflang="zh-CN" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/zh-cn/">
+  <link rel="alternate" hreflang="ja" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ja/">
+  <link rel="alternate" hreflang="ko" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ko/">
+  <link rel="alternate" hreflang="es" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/es/">
+  <link rel="alternate" hreflang="pt-BR" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/pt-br/">
+  <link rel="alternate" hreflang="ru" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/">
+  <link rel="alternate" type="text/plain" href="https://heliab125.github.io/Ripcord/llms-full.txt" title="Ripcord Full LLM Context">
   <link rel="stylesheet" href="../../../styles.css">
 
-  <meta property="og:title" content="DeskDive v0.4.0: arquitetura, atualização e próximos passos">
-  <meta property="og:description" content="Resumo das mudanças no DeskDive v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
+  <meta property="og:title" content="Ripcord v0.4.0: arquitetura, atualização e próximos passos">
+  <meta property="og:description" content="Resumo das mudanças no Ripcord v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
   <meta property="og:type" content="article">
-  <meta property="og:url" content="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/pt-br/">
-  <meta property="og:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta property="og:url" content="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/pt-br/">
+  <meta property="og:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="DeskDive v0.4.0: arquitetura, atualização e próximos passos">
-  <meta name="twitter:description" content="Resumo das mudanças no DeskDive v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
-  <meta name="twitter:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta name="twitter:title" content="Ripcord v0.4.0: arquitetura, atualização e próximos passos">
+  <meta name="twitter:description" content="Resumo das mudanças no Ripcord v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos.">
+  <meta name="twitter:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "DeskDive v0.4.0: arquitetura, atualização e próximos passos",
+    "headline": "Ripcord v0.4.0: arquitetura, atualização e próximos passos",
     "inLanguage": "pt-BR",
     "datePublished": "2026-12-19",
     "dateModified": "2026-12-19",
-    "mainEntityOfPage": "https://lymvista.github.io/DeskDive/notes/v0-4-architecture/pt-br/",
-    "image": "https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png",
+    "mainEntityOfPage": "https://heliab125.github.io/Ripcord/notes/v0-4-architecture/pt-br/",
+    "image": "https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png",
     "author": {
       "@type": "Person",
-      "name": "lymvista"
+      "name": "heliab125"
     },
-    "description": "Resumo das mudanças no DeskDive v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos."
+    "description": "Resumo das mudanças no Ripcord v0.4.0 em quatro backends e roteador de 5 papéis, migração da v0.3, medições, limites atuais e próximos passos."
   }
   </script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand-link" href="../../../" aria-label="DeskDive Home">
-        <img class="brand-logo" src="../../../assets/deskdive-logo-light.png" alt="DeskDive logo" width="228" height="60">
+      <a class="brand-link" href="../../../" aria-label="Ripcord Home">
+        <img class="brand-logo" src="../../../assets/ripcord-logo-light.png" alt="Ripcord logo" width="228" height="60">
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="../../../">Visão geral</a>
         <a href="../../">Notas</a>
         <a href="../../../openai-skydive-alternative/">vs OpenAI Skydive</a>
         <a href="../../../skydive-cost-math/">Custo do Skydive</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
       </nav>
     </div>
   </header>
@@ -67,8 +67,8 @@
   <main class="container">
     <article class="article-shell">
       <header class="article-header">
-        <p class="article-meta">2026-12-19 · lymvista</p>
-        <h1>DeskDive v0.4.0: arquitetura, atualização e próximos passos</h1>
+        <p class="article-meta">2026-12-19 · heliab125</p>
+        <h1>Ripcord v0.4.0: arquitetura, atualização e próximos passos</h1>
         <nav class="lang-switcher" aria-label="Note language">
           <a class="lang-link" href="../">English</a>
           <a class="lang-link" href="../zh-cn/">简体中文</a>
@@ -92,7 +92,7 @@
 
         <h2>Arquitetura e limites de módulos</h2>
         <figure style="margin: 24px 0 28px;">
-  <svg viewBox="0 0 880 436" width="100%" role="img" aria-label="Layout em quatro camadas do DeskDive v0.4.0: entradas, daemon e trava, roteador de 5 papéis e quatro backends." xmlns="http://www.w3.org/2000/svg" style="background:#FAF8F5;border:1px solid #E6E2DA;border-radius:14px;display:block;">
+  <svg viewBox="0 0 880 436" width="100%" role="img" aria-label="Layout em quatro camadas do Ripcord v0.4.0: entradas, daemon e trava, roteador de 5 papéis e quatro backends." xmlns="http://www.w3.org/2000/svg" style="background:#FAF8F5;border:1px solid #E6E2DA;border-radius:14px;display:block;">
     <defs>
       <style>
         .lbl { font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif; font-weight: 700; fill: #111214; }
@@ -194,10 +194,10 @@
       <text x="498" y="40" class="cs">Win32 · layered HUD</text>
     </g>
   </svg>
-  <figcaption style="font-size:0.88rem;color:#555555;margin-top:8px;">Layout em quatro camadas do DeskDive v0.4.0: entradas, daemon e trava, roteador de 5 papéis e quatro backends.</figcaption>
+  <figcaption style="font-size:0.88rem;color:#555555;margin-top:8px;">Layout em quatro camadas do Ripcord v0.4.0: entradas, daemon e trava, roteador de 5 papéis e quatro backends.</figcaption>
 </figure>
         <ul>
-          <li><strong>Entradas</strong>: <code>deskdive ui</code> (assistente de 3 passos e 4 telas), 18 comandos CLI com <code>--json</code>, <code>deskdive connect</code> (Claude Code, Codex, OpenCode, Cursor), uplinks ACP locais e HUD/bandeja usam o mesmo IPC.</li>
+          <li><strong>Entradas</strong>: <code>ripcord ui</code> (assistente de 3 passos e 4 telas), 18 comandos CLI com <code>--json</code>, <code>ripcord connect</code> (Claude Code, Codex, OpenCode, Cursor), uplinks ACP locais e HUD/bandeja usam o mesmo IPC.</li>
           <li><strong>Daemon e trava de segurança</strong>: Escritor único (<code>runtime.lock</code>), socket Unix <code>0700</code> (fallback para <code>SUN_LEN</code>) ou Named Pipe restrito ao SID atual. Pausa física, modos de execução e guarda <code>Calm</code> de 300 ms ficam fora do modelo e do MCP.</li>
           <li><strong>Roteador de 5 papéis</strong>: Resolve <code>Speech</code>, <code>Brain</code>, <code>Decide</code>, <code>Motor</code> e <code>Verify</code> a partir do schema <code>version = 1</code>. Só <code>Brain</code> é obrigatório; <code>direct</code> e <code>os</code> não exigem CUDA.</li>
           <li><strong>4 backends de SO</strong>: X11, Wayland, macOS e Windows seguem contrato único e retornam erro quando um requisito de segurança não é suportado.</li>
@@ -205,8 +205,8 @@
 
         <h2>Atualizando da v0.3</h2>
         <ul>
-          <li>Arquivos <code>v0.3</code> (<code>[profiles.*]</code>) continuam carregando automaticamente. Use <code>deskdive config migrate</code> para ver o diff e <code>--apply</code> para converter com backup.</li>
-          <li><code>deskdive run</code>, <code>deskdive mcp</code> (6 ferramentas) e <code>deskdive doctor</code> continuam compatíveis; novos recursos são opcionais.</li>
+          <li>Arquivos <code>v0.3</code> (<code>[profiles.*]</code>) continuam carregando automaticamente. Use <code>ripcord config migrate</code> para ver o diff e <code>--apply</code> para converter com backup.</li>
+          <li><code>ripcord run</code>, <code>ripcord mcp</code> (6 ferramentas) e <code>ripcord doctor</code> continuam compatíveis; novos recursos são opcionais.</li>
           <li>Defina <code>model</code> explicitamente em <code>openai-compat</code>, <code>openai-responses</code>, <code>anthropic</code>, <code>gemini-http</code>, <code>ollama</code>, <code>openai-transcribe</code> e <code>cerebras</code>.</li>
         </ul>
 
@@ -223,7 +223,7 @@
         <h2>Próximos passos</h2>
         <ol>
           <li><strong>Fluxo aberto de PRs e versões <code>v0.4.x</code> regulares</strong>: Fim do congelamento para integrar mais rápido PRs em fila e novos.</li>
-          <li><strong>Casos limite nas 4 plataformas</strong>: Reports com <code>deskdive doctor --json</code> são bem-vindos para compositores Wayland, DPI misto e áudio.</li>
+          <li><strong>Casos limite nas 4 plataformas</strong>: Reports com <code>ripcord doctor --json</code> são bem-vindos para compositores Wayland, DPI misto e áudio.</li>
           <li><strong>Motores full-duplex</strong>: Expandir a camada em tempo real para fluxos contínuos de menor pausa.</li>
           <li><strong>Memória de longo horizonte</strong>: Reduzir perda de contexto e ações repetidas em tarefas longas.</li>
           <li><strong>Testes em IA incorporada e maior concorrência</strong>: Ampliar benchmarks de desktop e IA incorporada sob maior carga paralela.</li>
@@ -231,7 +231,7 @@
 
         <section class="discussion-box" aria-labelledby="discussion-heading">
           <h2 id="discussion-heading">Discussão</h2>
-          <p>Veja o <a href="https://github.com/lymvista/DeskDive/discussions">tópico em GitHub Discussions</a> para dúvidas e relatórios.</p>
+          <p>Veja o <a href="https://github.com/heliab125/Ripcord/discussions">tópico em GitHub Discussions</a> para dúvidas e relatórios.</p>
         </section>
 
         <section class="thanks-note" aria-labelledby="thanks-heading">
@@ -245,14 +245,14 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>DeskDive v0.4.0 · MIT OR Apache-2.0</span>
+      <span>Ripcord v0.4.0 · MIT OR Apache-2.0</span>
       <div class="footer-links">
         <a href="../../../">Visão geral</a>
         <a href="../../">Notas</a>
         <a href="../../../llms.txt">llms.txt</a>
         <a href="../../../llms-full.txt">llms-full.txt</a>
         <a href="../../../sitemap.xml">sitemap.xml</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
       </div>
     </div>
   </footer>

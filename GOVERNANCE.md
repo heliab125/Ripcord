@@ -1,6 +1,6 @@
-# DeskDive Governance
+# Ripcord Governance
 
-DeskDive is currently maintained by its creator on a primary Linux X11 workstation. The project uses **focused direct PRs for narrow fixes, design-first alignment for major changes, and a strict merge bar**: bug fixes, tests, and docs can be opened directly, while new backends, core trait changes, safety-gate changes, cross-platform refactors, and large features require an aligned Issue or Discussion first. Merge standards for local safety gates, the ~10-14 MB single-binary footprint, `MIT OR Apache-2.0` licensing, and automated and real-hardware verification stay strict.
+Ripcord is currently maintained by its creator on a primary Linux X11 workstation. The project uses **focused direct PRs for narrow fixes, design-first alignment for major changes, and a strict merge bar**: bug fixes, tests, and docs can be opened directly, while new backends, core trait changes, safety-gate changes, cross-platform refactors, and large features require an aligned Issue or Discussion first. Merge standards for local safety gates, the ~10-14 MB single-binary footprint, `MIT OR Apache-2.0` licensing, and automated and real-hardware verification stay strict.
 
 ## Where collaborators help most
 
@@ -8,12 +8,12 @@ Because one workstation cannot cover every desktop stack, real-hardware help and
 
 - **macOS**: ScreenCaptureKit multi-display capture, Retina / HiDPI HUD scaling, and Accessibility or input handling on macOS 14+.
 - **Linux Wayland**: Hyprland, KDE Plasma, GNOME / portal capture, `wlr-layer-shell` HUD surfaces, and Wayland input backends (`--features wayland`).
-- **Windows**: Multi-monitor DPI and active-monitor capture, WASAPI audio and headset microphones, Win32 input injection, and `deskdive doctor` checks.
+- **Windows**: Multi-monitor DPI and active-monitor capture, WASAPI audio and headset microphones, Win32 input injection, and `ripcord doctor` checks.
 - **Model routing and local inference**: OpenAI-compatible and Responses adapters, Ollama and local vision/motor pipelines, and real-world latency or protocol testing.
 
 ## Testing and reviews count as core contributions
 
-Checking out an open PR on your own machine, running `deskdive doctor --json` and desktop checks, and posting concrete before/after observations in the PR thread is just as valuable as writing Rust code. Verified real-hardware reports directly unblock merges across macOS, Wayland compositors, and multi-monitor Windows setups.
+Checking out an open PR on your own machine, running `ripcord doctor --json` and desktop checks, and posting concrete before/after observations in the PR thread is just as valuable as writing Rust code. Verified real-hardware reports directly unblock merges across macOS, Wayland compositors, and multi-monitor Windows setups.
 
 ## Contributor roles
 
@@ -31,4 +31,4 @@ Granted via GitHub's native `Triage` repository role:
 
 ## How to get involved
 
-Leave a short note in [GitHub Discussions](https://github.com/lymvista/DeskDive/discussions), mention your platform setup and interest directly in an issue or PR comment, or message `lymvista` on X at [@ylfogo](https://x.com/ylfogo).
+Leave a short note in [GitHub Discussions](https://github.com/heliab125/Ripcord/discussions) or mention your platform setup and interest directly in an issue or PR comment. Ripcord is a fork of [DeskDive](https://github.com/lymvista/DeskDive) maintained by `@heliab125`; upstream design and protocol credits are recorded in [NOTICE](NOTICE).

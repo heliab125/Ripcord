@@ -1,6 +1,6 @@
 use std::process::Command;
 
-const BIN: &str = env!("CARGO_BIN_EXE_deskdive");
+const BIN: &str = env!("CARGO_BIN_EXE_ripcord");
 
 #[test]
 fn help_describes_all_four_commands_and_their_options() {
@@ -35,11 +35,11 @@ fn help_describes_all_four_commands_and_their_options() {
             (2..=3).contains(
                 &examples
                     .lines()
-                    .filter(|s| s.trim().starts_with("deskdive "))
+                    .filter(|s| s.trim().starts_with("ripcord "))
                     .count()
             )
         );
-        assert!(help.contains("https://lymvista.github.io/DeskDive/"));
+        assert!(help.contains("https://heliab125.github.io/Ripcord/"));
         assert!(!help.contains("--demo"));
         for option in options {
             assert!(usage.contains(option), "Missing {option} in {args:?}");
@@ -53,7 +53,7 @@ fn printed_mcp_config_preserves_headless_without_starting_a_session() {
         .args(["mcp", "--headless", "--print-config"])
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env("DESKDIVE_SESSION", "invalid")
+        .env("RIPCORD_SESSION", "invalid")
         .output()
         .unwrap();
     assert!(
@@ -64,7 +64,7 @@ fn printed_mcp_config_preserves_headless_without_starting_a_session() {
     assert!(output.stderr.is_empty());
     let config: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
-        config["mcp"]["servers"]["deskdive"]["command"],
+        config["mcp"]["servers"]["ripcord"]["command"],
         serde_json::json!([std::fs::canonicalize(BIN).unwrap(), "mcp", "--headless"])
     );
 }
@@ -84,7 +84,7 @@ fn mcp_config_preserves_arguments_and_never_opens_the_host() {
         .env("USERPROFILE", dir.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env("ANTHROPIC_BASE_URL", "https://private.invalid")
         .output()
         .unwrap();
@@ -93,7 +93,7 @@ fn mcp_config_preserves_arguments_and_never_opens_the_host() {
     let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
         result,
-        serde_json::json!({"mcp":{"servers":{"deskdive":{
+        serde_json::json!({"mcp":{"servers":{"ripcord":{
             "type":"local","command":[exe.canonicalize().unwrap(), "mcp", "--config", config]
         }}}})
     );
@@ -108,13 +108,13 @@ fn printed_mcp_config_keeps_the_hud_top_offset() {
         .env("HOME", dir.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(0));
     let config: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let command: Vec<String> =
-        serde_json::from_value(config["mcp"]["servers"]["deskdive"]["command"].clone()).unwrap();
+        serde_json::from_value(config["mcp"]["servers"]["ripcord"]["command"].clone()).unwrap();
     assert_eq!(command[1..], ["mcp", "--hud-top-offset", "72"]);
 }
 
@@ -132,13 +132,13 @@ fn printed_mcp_config_keeps_the_chosen_session_and_refuses_to_forget() {
             .env("HOME", dir.path())
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
+            .env_remove("RIPCORD_SESSION")
             .output()
             .unwrap()
     };
     let command = |output: &std::process::Output| -> Vec<String> {
         let config: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-        serde_json::from_value(config["mcp"]["servers"]["deskdive"]["command"].clone()).unwrap()
+        serde_json::from_value(config["mcp"]["servers"]["ripcord"]["command"].clone()).unwrap()
     };
     // Spelled loosely, stored plainly, and before `--config`.
     for (given, stored) in [("WL", "wayland"), ("x11", "x11")] {
@@ -161,7 +161,7 @@ fn printed_mcp_config_keeps_the_chosen_session_and_refuses_to_forget() {
     assert_eq!(command(&print(&[]))[1..], ["mcp"]);
 
     // Forgetting is an action, and printing does not perform it.
-    let saved = dir.path().join(".config/deskdive/session");
+    let saved = dir.path().join(".config/ripcord/session");
     std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
     std::fs::write(&saved, "wayland\n").unwrap();
     let output = print(&["--forget-session"]);
@@ -192,7 +192,7 @@ fn usage_and_runtime_errors_have_distinct_exit_codes() {
 #[test]
 fn doctor_probes_endpoint_and_credentials_even_without_a_display() {
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join(".config/deskdive");
+    let dir = home.path().join(".config/ripcord");
     std::fs::create_dir_all(&dir).unwrap();
     let env_file = dir.join("env");
     std::fs::write(&env_file, "export CUSTOM_TEST_KEY='file-sentinel'\n").unwrap();
@@ -238,7 +238,7 @@ endpoint = "http://{}/v1/private-path"
         .env("USERPROFILE", home.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("CUSTOM_TEST_KEY")
         .env("DEEPSEEK_API_KEY", "shell-sentinel")
         .env_remove("GEMINI_API_KEY")
@@ -286,7 +286,7 @@ endpoint = "http://{}/v1/private-path"
         .env("USERPROFILE", home.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("CUSTOM_TEST_KEY")
         .env("DEEPSEEK_API_KEY", "shell-sentinel")
         .env_remove("GEMINI_API_KEY")
@@ -314,7 +314,7 @@ endpoint = "http://{}/v1/private-path"
 #[cfg(target_os = "linux")]
 #[test]
 fn localized_doctor_uses_the_hud_locale_and_preserves_english_json() {
-    use deskdive::i18n::{I18nCatalog, Locale, MsgKey::*};
+    use ripcord::i18n::{I18nCatalog, Locale, MsgKey::*};
     let home = tempfile::tempdir().unwrap();
     let file = home.path().join("offline.toml");
     let run = |args: &[&str]| {
@@ -325,8 +325,8 @@ fn localized_doctor_uses_the_hud_locale_and_preserves_english_json() {
             .env("HOME", home.path())
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
-            .env_remove("DESKDIVE_DOCTOR_ALL_ROUTES")
+            .env_remove("RIPCORD_SESSION")
+            .env_remove("RIPCORD_DOCTOR_ALL_ROUTES")
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -354,7 +354,7 @@ fn localized_doctor_uses_the_hud_locale_and_preserves_english_json() {
             human.contains(
                 &catalog
                     .text(DoctorFixPrefix)
-                    .replace("{fix}", "xvfb-run -a deskdive doctor")
+                    .replace("{fix}", "xvfb-run -a ripcord doctor")
             )
         );
         assert!(run(&["--auth"]).contains(catalog.text(DoctorCheckRealtimeAuth)));
@@ -402,7 +402,7 @@ fn json_doctor_keeps_machine_output_clean_and_suggests_single_line_fixes() {
         .env("HOME", home.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env("DEEPSEEK_API_KEY", "private-sentinel")
         .env_remove("GEMINI_API_KEY")
         .env("RUST_LOG", "trace")
@@ -445,7 +445,7 @@ fn json_self_check_failure_emits_structured_error_json_and_unavailable_status() 
     let cfg = home.path().join("missing-monitor.toml");
     std::fs::write(
         &cfg,
-        "version = 1\n[routing]\n[control]\nmonitor_id = \"deskdive-missing-monitor\"\n",
+        "version = 1\n[routing]\n[control]\nmonitor_id = \"ripcord-missing-monitor\"\n",
     )
     .unwrap();
     let output = Command::new(BIN)
@@ -455,7 +455,7 @@ fn json_self_check_failure_emits_structured_error_json_and_unavailable_status() 
         .env("HOME", home.path())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env("NO_COLOR", "1")
         .output()
         .unwrap();
@@ -490,7 +490,7 @@ fn doctor_with(home: &std::path::Path, env: &[(&str, &str)], extra: &[&str]) -> 
         .env("HOME", home)
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("XDG_SESSION_TYPE")
         .env_remove("XDG_CURRENT_DESKTOP")
         .env_remove("XDG_DATA_HOME")
@@ -575,7 +575,7 @@ fn doctor_explains_a_display_that_is_set_but_dead() {
 #[test]
 fn a_mistyped_session_override_is_reported_not_ignored_and_never_hangs() {
     let home = tempfile::tempdir().unwrap();
-    let report = doctor_with(home.path(), &[("DESKDIVE_SESSION", "mir")], &[]);
+    let report = doctor_with(home.path(), &[("RIPCORD_SESSION", "mir")], &[]);
     let session = check(&report, "Display session");
     assert_eq!(session["ok"], false);
     assert!(session["detail"].as_str().unwrap().contains("'mir'"));
@@ -585,7 +585,7 @@ fn a_mistyped_session_override_is_reported_not_ignored_and_never_hangs() {
     let output = Command::new(BIN)
         .args(["run", "--text-only"])
         .env("HOME", home.path())
-        .env("DESKDIVE_SESSION", "mir")
+        .env("RIPCORD_SESSION", "mir")
         .stdin(std::process::Stdio::null())
         .output()
         .unwrap();
@@ -601,7 +601,7 @@ fn a_mistyped_session_override_is_reported_not_ignored_and_never_hangs() {
 #[test]
 fn the_session_flag_overrides_detection_and_forgetting_removes_the_saved_choice() {
     let home = tempfile::tempdir().unwrap();
-    let saved = home.path().join(".config/deskdive/session");
+    let saved = home.path().join(".config/ripcord/session");
     std::fs::create_dir_all(saved.parent().unwrap()).unwrap();
     std::fs::write(&saved, "wayland\n").unwrap();
 
@@ -764,12 +764,12 @@ fn kde_wayland_doctor_asks_for_spectacle_instead_of_grim() {
     );
     let entry = check(&report, "KWin desktop entry");
     assert_eq!(entry["ok"], false);
-    assert_eq!(entry["fix"], "deskdive register");
+    assert_eq!(entry["fix"], "ripcord register");
     // Diagnostics are read-only and never create or update the desktop entry.
     assert!(
         !home
             .path()
-            .join(".local/share/applications/deskdive.desktop")
+            .join(".local/share/applications/ripcord.desktop")
             .exists()
     );
 }
@@ -793,11 +793,11 @@ fn register_command_writes_merges_and_requires_overwrite() {
             .env("PATH", bin.path())
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
+            .env_remove("RIPCORD_SESSION")
             .output()
             .unwrap()
     };
-    let entry = data.join("applications/deskdive.desktop");
+    let entry = data.join("applications/ripcord.desktop");
     let exe = std::fs::canonicalize(BIN).unwrap();
     let quoted = format!("\"{}\"", exe.display());
 
@@ -805,7 +805,7 @@ fn register_command_writes_merges_and_requires_overwrite() {
     assert!(first.status.success(), "{first:?}");
     let content = std::fs::read_to_string(&entry).unwrap();
     assert!(content.contains("Type=Application\n"), "{content}");
-    assert!(content.contains("Name=DeskDive\n"), "{content}");
+    assert!(content.contains("Name=Ripcord\n"), "{content}");
     assert!(content.contains("NoDisplay=true\n"), "{content}");
     assert!(content.contains(&format!("Exec={quoted}\n")), "{content}");
     assert!(
@@ -822,13 +822,13 @@ fn register_command_writes_merges_and_requires_overwrite() {
 
     // Updating preserves user keys, a matching Exec and other KDE interfaces.
     let existing = format!(
-        "[Desktop Entry]\nType=Application\nName=Custom DeskDive\nIcon=custom\nExec={quoted} --profile work\nX-KDE-DBUS-Restricted-Interfaces=org.kde.kwin.Screenshot\nX-KDE-Wayland-Interfaces=org_kde_kwin_fake_input\n"
+        "[Desktop Entry]\nType=Application\nName=Custom Ripcord\nIcon=custom\nExec={quoted} --profile work\nX-KDE-DBUS-Restricted-Interfaces=org.kde.kwin.Screenshot\nX-KDE-Wayland-Interfaces=org_kde_kwin_fake_input\n"
     );
     std::fs::write(&entry, &existing).unwrap();
     let updated = run(&["register", "--overwrite"]);
     assert!(updated.status.success(), "{updated:?}");
     let content = std::fs::read_to_string(&entry).unwrap();
-    assert!(content.contains("Name=Custom DeskDive\n"), "{content}");
+    assert!(content.contains("Name=Custom Ripcord\n"), "{content}");
     assert!(content.contains("Icon=custom\n"), "{content}");
     assert!(
         content.contains(&format!("Exec={quoted} --profile work\n")),
@@ -846,7 +846,7 @@ fn register_command_writes_merges_and_requires_overwrite() {
     );
 }
 
-/// Runs `deskdive <args>` on a real pseudo-terminal, so stdin and stderr are
+/// Runs `ripcord <args>` on a real pseudo-terminal, so stdin and stderr are
 /// terminals. None when `script` (util-linux) is not installed.
 #[cfg(target_os = "linux")]
 fn on_a_terminal(args: &str, env: &[(&str, &str)]) -> Option<String> {
@@ -859,7 +859,7 @@ fn on_a_terminal(args: &str, env: &[(&str, &str)]) -> Option<String> {
         .stderr(Stdio::piped())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("XDG_SESSION_TYPE");
     for (key, value) in env {
         command.env(key, value);
@@ -893,7 +893,7 @@ fn mcp_still_starts_on_a_wayland_only_desktop_in_a_build_without_wayland() {
         .env("WAYLAND_DISPLAY", "wayland-test")
         .env("XDG_SESSION_TYPE", "wayland")
         .env_remove("DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -976,7 +976,7 @@ fn mcp_still_starts_when_the_only_display_is_dead() {
         .env("XDG_RUNTIME_DIR", runtime.path())
         .env("WAYLAND_DISPLAY", "wayland-gone")
         .env_remove("DISPLAY")
-        .env_remove("DESKDIVE_SESSION");
+        .env_remove("RIPCORD_SESSION");
     let (status, stderr, frames) = serve_mcp(command, LIST_TOOLS);
     assert!(status.success(), "{stderr}");
     assert!(stderr.contains("wayland-gone"), "{stderr}");
@@ -1003,7 +1003,7 @@ fn a_wayland_backend_that_cannot_start_only_stops_mcp_when_it_was_asked_for() {
             .env("WAYLAND_DISPLAY", "wayland-test")
             .env("XDG_SESSION_TYPE", "wayland")
             .env_remove("DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
+            .env_remove("RIPCORD_SESSION")
             .env_remove("XDG_CURRENT_DESKTOP")
             .env_remove("XDG_DATA_HOME")
             .env_remove("DBUS_SESSION_BUS_ADDRESS")
@@ -1035,7 +1035,7 @@ fn a_wayland_backend_that_cannot_start_only_stops_mcp_when_it_was_asked_for() {
     assert!(stderr.contains(reason), "{stderr}");
 }
 
-/// A nested compositor beside the real X server used to work, because DeskDive
+/// A nested compositor beside the real X server used to work, because Ripcord
 /// simply used `DISPLAY`. With nobody to ask it must still do so.
 #[cfg(target_os = "linux")]
 #[test]
@@ -1053,7 +1053,7 @@ fn an_ambiguous_session_without_anyone_to_ask_still_drives_x11() {
         .env("WAYLAND_DISPLAY", "wayland-test")
         .env("XDG_SESSION_TYPE", "x11")
         .env("DISPLAY", format!(":{}", display.number))
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1104,7 +1104,7 @@ fn on_a_terminal_answering(
         .stderr(Stdio::piped())
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("XDG_SESSION_TYPE");
     for (key, value) in env {
         command.env(key, value);
@@ -1145,7 +1145,7 @@ fn a_mistyped_session_is_an_error_on_a_terminal_too() {
     let home = tempfile::tempdir().unwrap();
     let env = [
         ("HOME", home.path().to_str().unwrap()),
-        ("DESKDIVE_SESSION", "mir"),
+        ("RIPCORD_SESSION", "mir"),
     ];
     let Some((code, output)) = on_a_terminal_answering("run --text-only", &env, "1\n\n") else {
         eprintln!("Skipping the terminal check because `script` is unavailable.");
@@ -1188,11 +1188,11 @@ fn picking_wayland_at_the_prompt_in_a_build_without_it_leaves_run_headless_worki
     assert!(output.contains("Which one are you using?"), "{output}");
     assert_eq!(code, Some(0), "{output}");
     assert!(output.contains("--features wayland"), "{output}");
-    let saved = home.path().join(".config/deskdive/session");
+    let saved = home.path().join(".config/ripcord/session");
     assert_eq!(std::fs::read_to_string(saved).unwrap(), "wayland\n");
-    // The hint must be something that runs: a bare `deskdive --forget-session`
+    // The hint must be something that runs: a bare `ripcord --forget-session`
     // is a usage error because a subcommand is required.
-    assert!(output.contains("deskdive run --forget-session"), "{output}");
+    assert!(output.contains("ripcord run --forget-session"), "{output}");
     let bare = Command::new(BIN).arg("--forget-session").output().unwrap();
     assert_eq!(bare.status.code(), Some(2));
     let hinted = Command::new(BIN)
@@ -1350,7 +1350,7 @@ fn isolated_display() -> Option<(Display, Command)> {
                 // The outer desktop may be Wayland, and it would win detection over
                 // this X server. These tests are about X11, so say so.
                 command
-                    .env("DESKDIVE_SESSION", "x11")
+                    .env("RIPCORD_SESSION", "x11")
                     .env("DISPLAY", format!(":{number}"));
                 return Some((display, command));
             }
@@ -1449,7 +1449,7 @@ fn headless_mcp_can_observe_without_creating_hud_windows() {
     assert_eq!(obs["width"], 80);
     let (conn, _) = x11rb::connect(Some(&format!(":{}", display.number))).unwrap();
     let canvas = conn
-        .intern_atom(true, b"_DESKDIVE_CANVAS")
+        .intern_atom(true, b"_RIPCORD_CANVAS")
         .unwrap()
         .reply()
         .unwrap();
@@ -1491,7 +1491,7 @@ fn mcp_binary_reserves_every_stdout_line_for_json_rpc() {
         assert_eq!(response["jsonrpc"], "2.0");
         assert_eq!(response["id"], index + 1);
     }
-    assert_eq!(frames[0]["result"]["serverInfo"]["name"], "deskdive");
+    assert_eq!(frames[0]["result"]["serverInfo"]["name"], "ripcord");
     assert!(
         frames[1]["result"]["tools"]
             .as_array()
@@ -1512,7 +1512,7 @@ fn bench_writes_real_capture_reports_and_only_runs_gui_when_requested() {
     for gui in [false, true] {
         // A provisioned Xvfb can include a real window manager. Never opt in
         // to actuating on the caller's display based on DISPLAY alone.
-        let (_display, mut command, width) = if let Ok(pid) = std::env::var("DESKDIVE_XVFB_PID") {
+        let (_display, mut command, width) = if let Ok(pid) = std::env::var("RIPCORD_XVFB_PID") {
             let pid = pid.parse::<u32>().unwrap();
             let display = std::env::var("DISPLAY").unwrap();
             let number = display.strip_prefix(':').unwrap().parse::<u16>().unwrap();
@@ -1526,7 +1526,7 @@ fn bench_writes_real_capture_reports_and_only_runs_gui_when_requested() {
                 "Xvfb"
             );
             let mut command = Command::new(BIN);
-            command.env("DESKDIVE_SESSION", "x11");
+            command.env("RIPCORD_SESSION", "x11");
             (None, command, 1280)
         } else {
             let Some((display, command)) = isolated_display() else {
@@ -1546,17 +1546,17 @@ speech = "voice"
 [providers.voice]
 kind = "openai-transcribe"
 model = "whisper-1"
-api_key_env = "DESKDIVE_MISSING_BENCH_KEY"
+api_key_env = "RIPCORD_MISSING_BENCH_KEY"
 "#,
         )
         .unwrap();
         let _competing_owner = (!gui).then(|| {
-            deskdive::control::DesktopClaim::try_acquire(&dir.path().join(".config/deskdive/run"))
+            ripcord::control::DesktopClaim::try_acquire(&dir.path().join(".config/ripcord/run"))
                 .unwrap()
         });
         command
             .env("HOME", dir.path())
-            .env_remove("DESKDIVE_MISSING_BENCH_KEY")
+            .env_remove("RIPCORD_MISSING_BENCH_KEY")
             .arg("--config")
             .arg(config)
             .args(["bench", "--json", "--output"])
@@ -1628,7 +1628,7 @@ async fn standalone_remember_persists_and_exits_at_eof() {
             .env("HOME", home.path())
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
+            .env_remove("RIPCORD_SESSION")
             .kill_on_drop(true)
             .stdin(Stdio::piped())
             .stderr(Stdio::piped());
@@ -1655,7 +1655,7 @@ async fn standalone_remember_persists_and_exits_at_eof() {
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let saved = std::fs::read_to_string(home.path().join(".config/deskdive/memory/default.md"))
+        let saved = std::fs::read_to_string(home.path().join(".config/ripcord/memory/default.md"))
             .unwrap();
         assert_eq!(saved.trim(), "use dark mode");
     }
@@ -1728,7 +1728,7 @@ endpoint = "http://{}/v1"
         .arg(file)
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .env_remove("MISSING_MIC_KEY")
         .env("HOME", home.path())
         .stdin(Stdio::null())
@@ -1779,7 +1779,7 @@ fn mcp_without_a_display_allows_discovery_and_refuses_desktop_actions() {
         .arg("mcp")
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1797,7 +1797,7 @@ fn mcp_without_a_display_allows_discovery_and_refuses_desktop_actions() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(frames.len(), 3);
-    assert_eq!(frames[0]["result"]["serverInfo"]["name"], "deskdive");
+    assert_eq!(frames[0]["result"]["serverInfo"]["name"], "ripcord");
     for frame in &frames[1..] {
         assert_eq!(frame["error"]["code"], -32000);
     }
@@ -1820,7 +1820,7 @@ fn interactive_quit_is_clean_after_a_reported_command_failure() {
     let number = format!(":{}", display.number);
     let env = [
         ("DISPLAY", number.as_str()),
-        ("DESKDIVE_SESSION", "x11"),
+        ("RIPCORD_SESSION", "x11"),
         ("HOME", home.path().to_str().unwrap()),
     ];
     let Some((status, output)) =
@@ -1888,7 +1888,7 @@ async fn quit_exits_while_the_input_pipe_is_still_open() {
         .kill_on_drop(true)
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
-        .env_remove("DESKDIVE_SESSION")
+        .env_remove("RIPCORD_SESSION")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1908,7 +1908,7 @@ fn hud_scale_is_finite_bounded_and_explicit_even_at_one() {
     for value in ["0.5", "1", "3.0", "0", "-1", "NaN", "inf", "3.5"] {
         let output = Command::new(BIN)
             .env_remove("DISPLAY")
-            .env_remove("DESKDIVE_SESSION")
+            .env_remove("RIPCORD_SESSION")
             .args(["mcp", "--print-config", "--hud-scale", value])
             .output()
             .unwrap();
@@ -1919,7 +1919,7 @@ fn hud_scale_is_finite_bounded_and_explicit_even_at_one() {
         );
         if output.status.success() {
             let config: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            let cmd = &config["mcp"]["servers"]["deskdive"]["command"];
+            let cmd = &config["mcp"]["servers"]["ripcord"]["command"];
             assert_eq!(cmd[2], "--hud-scale");
             assert_eq!(cmd[3], value.parse::<f32>().unwrap().to_string());
         }
@@ -1949,7 +1949,7 @@ fn printed_hud_options_preserve_session_and_config_without_a_display() {
     assert!(output.status.success());
     let config: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
-        config["mcp"]["servers"]["deskdive"]["command"],
+        config["mcp"]["servers"]["ripcord"]["command"],
         serde_json::json!([
             std::fs::canonicalize(BIN).unwrap(),
             "mcp",
@@ -1970,16 +1970,16 @@ fn printed_hud_options_preserve_session_and_config_without_a_display() {
 async fn ipc_command(
     noun: &str,
     args: &[&str],
-    expected: deskdive::daemon::IpcRequest,
-    reply: deskdive::daemon::IpcResponse,
+    expected: ripcord::daemon::IpcRequest,
+    reply: ripcord::daemon::IpcResponse,
 ) -> std::process::Output {
-    use deskdive::daemon::{IPC_PROTOCOL_VERSION, ipc::IpcWireRequest};
+    use ripcord::daemon::{IPC_PROTOCOL_VERSION, ipc::IpcWireRequest};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let home = tempfile::tempdir_in("/tmp").unwrap();
-    let run = home.path().join(".config/deskdive/run");
+    let run = home.path().join(".config/ripcord/run");
     std::fs::create_dir_all(&run).unwrap();
-    let listener = tokio::net::UnixListener::bind(run.join("deskdive.sock")).unwrap();
+    let listener = tokio::net::UnixListener::bind(run.join("ripcord.sock")).unwrap();
     let mut command = tokio::process::Command::new(BIN);
     command.env("HOME", home.path()).arg(noun).args(args);
     let serve = async {
@@ -2004,7 +2004,7 @@ async fn ipc_command(
 #[cfg(unix)]
 #[tokio::test]
 async fn uplink_steer_timeout_reports_uncertain_delivery() {
-    use deskdive::daemon::{IpcRequest, IpcResponse, JobRef};
+    use ripcord::daemon::{IpcRequest, IpcResponse, JobRef};
     let job_ref = JobRef(uuid::Uuid::new_v4());
     let output = ipc_command(
         "uplink",
@@ -2031,7 +2031,7 @@ async fn uplink_steer_timeout_reports_uncertain_delivery() {
 #[cfg(unix)]
 #[tokio::test]
 async fn uplink_wire_preserves_cursors_and_delivery_in_json_and_translates_human_results() {
-    use deskdive::{
+    use ripcord::{
         daemon::{
             IpcRequest, IpcResponse, JobRef, SteerDelivery, SteerReceipt, UplinkProgressEntry,
             UplinkProgressPage,
@@ -2112,7 +2112,7 @@ async fn uplink_wire_preserves_cursors_and_delivery_in_json_and_translates_human
 #[cfg(unix)]
 #[tokio::test]
 async fn record_commands_share_the_ipc_contract_and_localize_only_human_output() {
-    use deskdive::{
+    use ripcord::{
         daemon::{IpcRequest, IpcResponse},
         i18n::{I18nCatalog, Locale, MsgKey::*},
         recording::{RecordingState, RecordingStatus},
@@ -2205,7 +2205,7 @@ async fn record_commands_share_the_ipc_contract_and_localize_only_human_output()
 
 mod terminal_contracts {
     use clap::{CommandFactory, Parser};
-    use deskdive::{
+    use ripcord::{
         cli::*,
         config::{AppConfig, MemoryStore},
         connect::{ConnectOutcome::*, HostKind},
@@ -2249,7 +2249,7 @@ mod terminal_contracts {
             "bench --output local",
         ] {
             let cli = Cli::try_parse_from(
-                ["deskdive"]
+                ["ripcord"]
                     .into_iter()
                     .chain(args.split_whitespace())
                     .chain(["--json", "--locale", "ja"]),
@@ -2265,12 +2265,12 @@ mod terminal_contracts {
             "doctor --all-routes",
         ] {
             assert!(
-                Cli::try_parse_from(["deskdive"].into_iter().chain(args.split_whitespace()))
+                Cli::try_parse_from(["ripcord"].into_iter().chain(args.split_whitespace()))
                     .is_ok()
             );
         }
         let cli = Cli::try_parse_from([
-            "deskdive",
+            "ripcord",
             "--hud-anchor",
             "top-left",
             "--hud-style",
@@ -2287,7 +2287,7 @@ mod terminal_contracts {
         let hud = cli.hud_options(&AppConfig::default());
         assert_eq!(hud.scale, Some(1.5));
         assert_eq!(hud.top_offset, 21);
-        assert!(Cli::try_parse_from(["deskdive", "--hud-scale", "NaN"]).is_err());
+        assert!(Cli::try_parse_from(["ripcord", "--hud-scale", "NaN"]).is_err());
         for (i, o) in [(true, false), (false, true), (false, false)] {
             assert_eq!(decide_bare_launch(i, o), BareLaunchAction::Usage);
         }
@@ -2346,20 +2346,20 @@ mod terminal_contracts {
             let registered = fs::read_to_string(&path).unwrap();
             if host == HostKind::Codex {
                 let cfg = toml::from_str::<toml::Value>(&registered).unwrap();
-                let d = &cfg["mcp_servers"]["deskdive"];
+                let d = &cfg["mcp_servers"]["ripcord"];
                 assert_eq!(d["args"][0].as_str(), Some("mcp"));
                 assert_eq!(d["command"].as_str(), Some(program));
             } else if host == HostKind::OpenCode {
                 let cfg: serde_json::Value = serde_json::from_str(&registered).unwrap();
                 assert_eq!(
-                    cfg["mcp"]["servers"]["deskdive"],
+                    cfg["mcp"]["servers"]["ripcord"],
                     serde_json::json!({"type":"local","command":[program,"mcp"]})
                 );
                 assert_eq!(cfg["env"]["ANTHROPIC_BASE_URL"], "private");
             } else {
                 let cfg: serde_json::Value = serde_json::from_str(&registered).unwrap();
                 assert_eq!(
-                    cfg[section]["deskdive"],
+                    cfg[section]["ripcord"],
                     serde_json::json!({"command":program,"args":["mcp"]})
                 );
                 assert_eq!(cfg["env"]["ANTHROPIC_BASE_URL"], "private");
@@ -2380,11 +2380,11 @@ mod terminal_contracts {
             assert_eq!(fs::read_to_string(&path).unwrap(), "[");
 
             let custom = if host == HostKind::Codex {
-                "[mcp_servers.deskdive]\ncommand = \"custom\"\nargs = [\"mcp\"]\n".to_owned()
+                "[mcp_servers.ripcord]\ncommand = \"custom\"\nargs = [\"mcp\"]\n".to_owned()
             } else if host == HostKind::OpenCode {
-                serde_json::json!({"mcp":{"servers":{"deskdive":{"type":"local","command":["custom","mcp"]}}}}).to_string()
+                serde_json::json!({"mcp":{"servers":{"ripcord":{"type":"local","command":["custom","mcp"]}}}}).to_string()
             } else {
-                serde_json::json!({section:{"deskdive":{"command":"custom","args":["mcp"]}}})
+                serde_json::json!({section:{"ripcord":{"command":"custom","args":["mcp"]}}})
                     .to_string()
             };
             fs::write(&path, &custom).unwrap();
@@ -2440,7 +2440,7 @@ mod terminal_contracts {
     #[tokio::test]
     async fn recording_dispatch_and_exit_codes() {
         use ExitStatusCode::{Blocked, Runtime, Unavailable};
-        use deskdive::recording::{RecordingError, RecordingErrorCode::*};
+        use ripcord::recording::{RecordingError, RecordingErrorCode::*};
         let ipc = Recorder::default();
         for action in [
             RecordCommand::Start,
@@ -2461,7 +2461,7 @@ mod terminal_contracts {
             (NoFfmpeg, "no_ffmpeg", Unavailable),
             (CleanUnsupported, "clean_unsupported", Unavailable),
             (
-                deskdive::recording::RecordingErrorCode::Unavailable,
+                ripcord::recording::RecordingErrorCode::Unavailable,
                 "unavailable",
                 Unavailable,
             ),
@@ -2566,7 +2566,7 @@ mod terminal_contracts {
             "daemon logs",
         ] {
             let mut cli = Cli::try_parse_from(
-                ["deskdive", "--locale", "zh-CN"]
+                ["ripcord", "--locale", "zh-CN"]
                     .into_iter()
                     .chain(args.split_whitespace())
                     .chain(["--json"]),
@@ -2722,7 +2722,7 @@ fn credentials_are_read_from_stdin_and_never_echoed_in_management_output() {
         run(&["credential", "list"])["credentials"],
         serde_json::json!([])
     );
-    assert!(!dir.path().join(".config/deskdive/deskdive.toml").exists());
+    assert!(!dir.path().join(".config/ripcord/ripcord.toml").exists());
 }
 
 #[cfg(unix)]

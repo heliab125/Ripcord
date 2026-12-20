@@ -14,7 +14,7 @@ use super::Transport;
 
 const CA: &[u8] = include_bytes!("../../../../tests/fixtures/tls/ca.pem.fixture");
 const TEST_HOST: &str = "localhost";
-const CHILD: &str = "DESKDIVE_CA_TRUST_CHILD";
+const CHILD: &str = "RIPCORD_CA_TRUST_CHILD";
 
 #[tokio::test]
 async fn ssl_cert_file() {

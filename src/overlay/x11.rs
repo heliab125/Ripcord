@@ -410,7 +410,7 @@ impl Windows {
                 .reply()
                 .is_ok_and(|v| (v.major_version, v.minor_version) >= (0, 2))
         });
-        let timestamp_atom = atom(b"_DESKDIVE_PRESENTED")?;
+        let timestamp_atom = atom(b"_RIPCORD_PRESENTED")?;
         let state = atom(b"_NET_WM_STATE")?;
         let above = atom(b"_NET_WM_STATE_ABOVE")?;
         let protocols = atom(b"WM_PROTOCOLS")?;
@@ -453,7 +453,7 @@ impl Windows {
                 .check()?;
             Ok(id)
         };
-        let canvas = make(b"_DESKDIVE_CANVAS", EventMask::NO_EVENT)?;
+        let canvas = make(b"_RIPCORD_CANVAS", EventMask::NO_EVENT)?;
         conn.shape_rectangles(
             SO::SET,
             SK::INPUT,
@@ -472,7 +472,7 @@ impl Windows {
                 | EventMask::LEAVE_WINDOW
                 | EventMask::POINTER_MOTION,
         )?;
-        let panel = make(b"_DESKDIVE_PANEL", EventMask::LEAVE_WINDOW)?;
+        let panel = make(b"_RIPCORD_PANEL", EventMask::LEAVE_WINDOW)?;
         conn.change_property32(
             PropMode::REPLACE,
             panel,
@@ -1544,7 +1544,7 @@ mod tests {
 
     // Always isolate XTest input, root properties and the CM selection.
     fn isolated(test: &str) -> XResult<bool> {
-        const CHILD: &str = "DESKDIVE_XVFB_SURFACE_CHILD";
+        const CHILD: &str = "RIPCORD_XVFB_SURFACE_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let (_display_lock, mut xvfb) = crate::xvfb::command("152")?;
             let status = xvfb
@@ -1998,7 +1998,7 @@ mod tests {
                 radius_px: 8,
             }),
         })?;
-        for name in [PILL_ATOM, b"_DESKDIVE_PANEL"] {
+        for name in [PILL_ATOM, b"_RIPCORD_PANEL"] {
             let atom = conn.intern_atom(true, name)?.reply()?.atom;
             let tag = conn
                 .get_property(false, hud.panel.window, atom, AtomEnum::CARDINAL, 0, 1)?

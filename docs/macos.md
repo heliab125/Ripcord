@@ -1,16 +1,16 @@
 # macOS Setup and Display Capture
 
-DeskDive ships prebuilt archives for macOS Apple Silicon (`aarch64-apple-darwin`, `13.4 MiB` in `v0.4.0`) and Intel (`x86_64-apple-darwin`) alongside source builds via `cargo`.
+Ripcord ships prebuilt archives for macOS Apple Silicon (`aarch64-apple-darwin`, `13.4 MiB` in `v0.4.0`) and Intel (`x86_64-apple-darwin`) alongside source builds via `cargo`.
 
 ## First launch and permissions
 
-- **Gatekeeper on downloaded binaries**: If macOS warns on the downloaded `deskdive` binary because it is not notarized yet, inspect it in System Settings -> Privacy & Security (Open Anyway) or clear the quarantine attribute after verifying `SHA256SUMS`:
+- **Gatekeeper on downloaded binaries**: If macOS warns on the downloaded `ripcord` binary because it is not notarized yet, inspect it in System Settings -> Privacy & Security (Open Anyway) or clear the quarantine attribute after verifying `SHA256SUMS`:
   ```sh
-  xattr -d com.apple.quarantine "$(command -v deskdive)"
+  xattr -d com.apple.quarantine "$(command -v ripcord)"
   ```
-- **Screen Recording and Accessibility**: macOS prompts separately for Screen Recording (display capture) and Accessibility (pointer and keyboard control). After enabling DeskDive in System Settings -> Privacy & Security, quit and reopen your terminal or coding agent host so the updated permissions apply.
-- **Notch, safe-area HUD, and menu bar tray**: DeskDive reads `NSScreen.safeAreaInsets` and AppKit `visibleFrame` automatically to keep the pill, popover, and bottom-right companion inside the usable display area. You can add extra top padding with `--hud-top-offset <PX>`. Left-clicking the monochrome template `NSStatusBar` icon opens Quick Controls; right-clicking opens the native menu.
-- **Headless runs (`--headless`)**: `deskdive run --headless`, `deskdive mcp --headless`, and `deskdive mcp --print-config` skip AppKit initialization when you do not need the floating HUD.
+- **Screen Recording and Accessibility**: macOS prompts separately for Screen Recording (display capture) and Accessibility (pointer and keyboard control). After enabling Ripcord in System Settings -> Privacy & Security, quit and reopen your terminal or coding agent host so the updated permissions apply.
+- **Notch, safe-area HUD, and menu bar tray**: Ripcord reads `NSScreen.safeAreaInsets` and AppKit `visibleFrame` automatically to keep the pill, popover, and bottom-right companion inside the usable display area. You can add extra top padding with `--hud-top-offset <PX>`. Left-clicking the monochrome template `NSStatusBar` icon opens Quick Controls; right-clicking opens the native menu.
+- **Headless runs (`--headless`)**: `ripcord run --headless`, `ripcord mcp --headless`, and `ripcord mcp --print-config` skip AppKit initialization when you do not need the floating HUD.
 
 ## Display capture (`ScreenCaptureKit` and Quartz fallback)
 
@@ -35,4 +35,4 @@ cargo test --locked --lib screen_capture_kit_ -- --ignored --test-threads=1
 
 If a display disappears mid-run or `ScreenCaptureKit` cannot identify every requested HUD window, capture fails explicitly instead of returning stale coordinates or capturing the visible HUD. Pass `monitor_id` in `desktop_observe` to target a single display.
 
-Multi-monitor notch layouts and non-standard Dock positions can still have edge cases; please report anything unexpected with `deskdive doctor --json`.
+Multi-monitor notch layouts and non-standard Dock positions can still have edge cases; please report anything unexpected with `ripcord doctor --json`.

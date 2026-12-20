@@ -1,9 +1,16 @@
-DeskDive
+Ripcord — independent fork of DeskDive
+======================================
+
+Ripcord is a rebranded fork of DeskDive (https://github.com/lymvista/DeskDive),
+maintained by heliab125 (https://github.com/heliab125). Original DeskDive code,
+design and documentation are Copyright (c) 2026 DeskDive contributors and remain
+available under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE).
+Ripcord modifications are Copyright (c) 2026 Ripcord contributors.
 
 Design and protocol credits
 ---------------------------
-The following projects informed DeskDive's interfaces. No upstream application
-code or model weights are bundled here.
+The following projects informed DeskDive's and Ripcord's interfaces. No upstream
+application code or model weights are bundled here.
 
 opendyv
 Copyright 2026 Paul Otto
@@ -39,11 +46,11 @@ Overlay rasterization. BSD-3-Clause.
 
 self_cell 1.3.0
 https://github.com/Voultapher/self_cell
-DeskDive uses this dependency of cosmic-text under its Apache-2.0 option.
+Ripcord uses this dependency of cosmic-text under its Apache-2.0 option.
 
 r-efi 7.2.0
 https://github.com/r-efi/r-efi
-DeskDive selects Apache-2.0 for this target-specific dependency.
+Ripcord selects Apache-2.0 for this target-specific dependency.
 
 crossterm 0.29.0
 Copyright (c) 2019 Timon

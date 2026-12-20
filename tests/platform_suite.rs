@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use deskdive::{
+use ripcord::{
     audio::{AudioBackend, MockAudio},
     desktop::*,
     overlay::*,
@@ -536,7 +536,7 @@ fn audio_tool(dir: &tempfile::TempDir, name: &str, script: &str) -> std::path::P
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn alsa_utils_stream_via_null_devices() {
-    use deskdive::audio::LinuxAudio;
+    use ripcord::audio::LinuxAudio;
     if ["arecord", "aplay"].iter().any(|name| {
         std::process::Command::new(name)
             .arg("--version")
@@ -573,7 +573,7 @@ async fn alsa_utils_stream_via_null_devices() {
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn linux_pcm_frames_and_flush_interrupt_a_live_subprocess() {
-    use deskdive::audio::LinuxAudio;
+    use ripcord::audio::LinuxAudio;
     use std::{fs, path::Path};
     let dir = tempfile::tempdir().unwrap();
     let recorder = audio_tool(
@@ -625,14 +625,14 @@ mod wayland_tests {
 
     #[tokio::test]
     async fn live_wayland_read_only_smoke() {
-        if !deskdive::session::wayland_reachable() {
+        if !ripcord::session::wayland_reachable() {
             eprintln!("Skipping Wayland smoke: no compositor answers on WAYLAND_DISPLAY.");
             return;
         }
-        let tool = deskdive::desktop::wayland::CaptureTool::detect();
+        let tool = ripcord::desktop::wayland::CaptureTool::detect();
         let mut commands: Vec<&str> = tool.command().into_iter().collect();
-        if tool == deskdive::desktop::wayland::CaptureTool::KWin {
-            // The test binary is not named deskdive, so KWin ScreenShot2
+        if tool == ripcord::desktop::wayland::CaptureTool::KWin {
+            // The test binary is not named ripcord, so KWin ScreenShot2
             // refuses it and the backend falls back to spectacle.
             commands.push("spectacle");
         }
@@ -646,7 +646,7 @@ mod wayland_tests {
                 return;
             }
         }
-        let d = desktop_for(deskdive::session::Session::Wayland).unwrap();
+        let d = desktop_for(ripcord::session::Session::Wayland).unwrap();
         let o = d
             .observe(CaptureRequest {
                 monitor_id: None,
@@ -667,7 +667,7 @@ mod wayland_tests {
 #[cfg(target_os = "linux")]
 mod x11_tests {
     use super::*;
-    use deskdive::desktop::x11::XInputSources;
+    use ripcord::desktop::x11::XInputSources;
     use x11rb::{
         connection::Connection,
         protocol::{
@@ -730,11 +730,11 @@ mod x11_tests {
     async fn live_display_read_only_smoke() {
         // Reachable, not merely set: XWayland exports DISPLAY, and a stale one
         // outlives its server. Wayland desktops are covered by their own test.
-        if !deskdive::session::x11_reachable() {
+        if !ripcord::session::x11_reachable() {
             eprintln!("Skipping X11 display smoke: no X server answers on DISPLAY.");
             return;
         }
-        let d = desktop_for(deskdive::session::Session::X11).unwrap();
+        let d = desktop_for(ripcord::session::Session::X11).unwrap();
         let o = d
             .observe(CaptureRequest {
                 monitor_id: None,
@@ -755,7 +755,7 @@ mod x11_tests {
     // Never actuate on the user's active display, even when DISPLAY is set.
     #[test]
     fn isolated_xvfb() {
-        const CHILD: &str = "DESKDIVE_XVFB_TEST_CHILD";
+        const CHILD: &str = "RIPCORD_XVFB_TEST_CHILD";
         if let Ok(mode) = std::env::var(CHILD) {
             tokio::runtime::Runtime::new()
                 .unwrap()
@@ -770,7 +770,7 @@ mod x11_tests {
                 .args(["--exact", "x11_tests::isolated_xvfb", "--nocapture"])
                 .env("XDG_SESSION_TYPE", "x11")
                 .env(CHILD, mode)
-                .env("DESKDIVE_X11_REPEAT_KEY_GAP_MS", "18")
+                .env("RIPCORD_X11_REPEAT_KEY_GAP_MS", "18")
                 .output();
             if matches!(&result,Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
                 eprintln!("Skipping isolated X11 interaction because xvfb-run is unavailable.");
@@ -1043,8 +1043,8 @@ mod x11_tests {
                 })
                 .unwrap()
         };
-        let canvas = find(b"_DESKDIVE_CANVAS");
-        let pill = find(b"_DESKDIVE_PILL");
+        let canvas = find(b"_RIPCORD_CANVAS");
+        let pill = find(b"_RIPCORD_PILL");
         assert_ne!(canvas, pill);
         for w in [canvas, pill] {
             let attrs = conn.get_window_attributes(w).unwrap().reply().unwrap();

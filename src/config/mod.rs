@@ -25,7 +25,7 @@ pub use memory::{
 };
 
 pub fn default_config_dir() -> Option<PathBuf> {
-    std::env::home_dir().map(|home| home.join(".config").join("deskdive"))
+    std::env::home_dir().map(|home| home.join(".config").join("ripcord"))
 }
 
 // These names are single directory entries on every supported platform.

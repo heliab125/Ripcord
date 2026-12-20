@@ -1,6 +1,6 @@
 import pytest
 
-from deskdive_dexter.capture import Capture, CaptureRing
+from ripcord_dexter.capture import Capture, CaptureRing
 
 
 def sample(frame_id, seconds):

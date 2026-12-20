@@ -1,12 +1,12 @@
 # CLI, TUI Console, MCP, and Local ACP Guide
 
-DeskDive `v0.4.1` gives you three interchangeable ways to work: an interactive terminal console (`deskdive ui`), 19 scriptable CLI subcommands (all supporting `--json`), and native MCP / local ACP integrations.
+Ripcord `v0.4.1` gives you three interchangeable ways to work: an interactive terminal console (`ripcord ui`), 19 scriptable CLI subcommands (all supporting `--json`), and native MCP / local ACP integrations.
 
-## 1. Terminal console (`deskdive ui`)
+## 1. Terminal console (`ripcord ui`)
 
-Run `deskdive ui` in any terminal (works locally and over SSH):
+Run `ripcord ui` in any terminal (works locally and over SSH):
 
-- **First-run wizard** (when no `deskdive.toml` exists yet):
+- **First-run wizard** (when no `ripcord.toml` exists yet):
   1. Choose interface language (auto-selects from your system locale across 7 languages, including Russian).
   2. Pick a model provider preset, select an auto-detected local ACP CLI tool, or skip for later.
   3. Choose execution mode (`Standard`, `Confirm all`, `Dry run`) and pacing.
@@ -16,7 +16,7 @@ Run `deskdive ui` in any terminal (works locally and over SSH):
   - **`3 Activity`**: Recent 7-day execution history (`u` opens usage and estimated cost).
   - **`4 System`**: Persistent preferences (language, desktop HUD style/anchor/skin, execution mode, pacing, recording settings), memory browser (`g`), diagnostics (`h`), and session reset (`x`).
 
-![DeskDive v0.4 terminal console Models view](../assets/deskdive-tui-models.png)
+![Ripcord v0.4 terminal console Models view](../assets/ripcord-tui-models.png)
 
 ## 2. Full CLI reference (19 commands)
 
@@ -24,50 +24,50 @@ Every command accepts `--json` for scripting and agent callers, plus `--config <
 
 | Group | Commands | Purpose |
 | --- | --- | --- |
-| **Console & interactive** | `deskdive ui`<br>`deskdive run [--prompt TEXT] [--text-only] [--headless]` | Open the terminal console or start a direct voice/text session. |
-| **Daemon, session & recording** | `deskdive daemon start\|stop\|status\|run\|logs`<br>`deskdive session status\|pause\|resume\|stop\|reset`<br>`deskdive record start\|status\|stop` | Manage the single-writer background service, inspect or control the live session, or toggle default-off local screen recording. |
-| **Config & models** | `deskdive config show\|migrate`<br>`deskdive provider list\|add\|edit\|remove\|route\|test`<br>`deskdive credential list\|set\|remove` | Inspect/migrate `deskdive.toml`, wire named providers to roles, test reachability without leaking secrets, and store keys privately via stdin. |
-| **Host integration & MCP** | `deskdive connect <claude-code\|codex\|opencode\|cursor>`<br>`deskdive disconnect <host>`<br>`deskdive mcp [--headless] [--print-config]` | Register/remove DeskDive cleanly in coding agent configs, or serve the 6 desktop tools over JSON-RPC stdio. |
-| **Local ACP uplinks** | `deskdive uplink list\|prompt\|cancel\|steer\|progress` | List auto-detected local ACP CLI agents, send jobs, steer active jobs, inspect cursor-based progress, or cancel running work. |
-| **Memory & diagnostics** | `deskdive memory list\|add\|forget\|edit\|reload`<br>`deskdive self-check`<br>`deskdive doctor [--all-routes] [--auth]` | Manage private persistent memory, test local capture/HUD/input monitoring, and check environment health. |
-| **Records & benchmarks** | `deskdive usage [--days N]`<br>`deskdive history [--days N]`<br>`deskdive bench --output <DIR> [--gui]`<br>`deskdive register [--overwrite]` | Summarize token usage and cost, list recorded runs, benchmark capture/models, or register KWin Wayland desktop authorization. |
+| **Console & interactive** | `ripcord ui`<br>`ripcord run [--prompt TEXT] [--text-only] [--headless]` | Open the terminal console or start a direct voice/text session. |
+| **Daemon, session & recording** | `ripcord daemon start\|stop\|status\|run\|logs`<br>`ripcord session status\|pause\|resume\|stop\|reset`<br>`ripcord record start\|status\|stop` | Manage the single-writer background service, inspect or control the live session, or toggle default-off local screen recording. |
+| **Config & models** | `ripcord config show\|migrate`<br>`ripcord provider list\|add\|edit\|remove\|route\|test`<br>`ripcord credential list\|set\|remove` | Inspect/migrate `ripcord.toml`, wire named providers to roles, test reachability without leaking secrets, and store keys privately via stdin. |
+| **Host integration & MCP** | `ripcord connect <claude-code\|codex\|opencode\|cursor>`<br>`ripcord disconnect <host>`<br>`ripcord mcp [--headless] [--print-config]` | Register/remove Ripcord cleanly in coding agent configs, or serve the 6 desktop tools over JSON-RPC stdio. |
+| **Local ACP uplinks** | `ripcord uplink list\|prompt\|cancel\|steer\|progress` | List auto-detected local ACP CLI agents, send jobs, steer active jobs, inspect cursor-based progress, or cancel running work. |
+| **Memory & diagnostics** | `ripcord memory list\|add\|forget\|edit\|reload`<br>`ripcord self-check`<br>`ripcord doctor [--all-routes] [--auth]` | Manage private persistent memory, test local capture/HUD/input monitoring, and check environment health. |
+| **Records & benchmarks** | `ripcord usage [--days N]`<br>`ripcord history [--days N]`<br>`ripcord bench --output <DIR> [--gui]`<br>`ripcord register [--overwrite]` | Summarize token usage and cost, list recorded runs, benchmark capture/models, or register KWin Wayland desktop authorization. |
 
-> **Note**: Changing and persisting UI/pacing preferences (`locale`, `hud_style`, `hud_anchor`, `skin`, `execution_mode`, `pacing`) is currently done in `deskdive ui` (`4 System`) or by editing `deskdive.toml`. CLI flags apply per invocation.
+> **Note**: Changing and persisting UI/pacing preferences (`locale`, `hud_style`, `hud_anchor`, `skin`, `execution_mode`, `pacing`) is currently done in `ripcord ui` (`4 System`) or by editing `ripcord.toml`. CLI flags apply per invocation.
 
 ### Common CLI examples
 
 ```sh
 # Check host readiness in JSON
-deskdive doctor --json
+ripcord doctor --json
 
 # Add an OpenAI-compatible provider (explicit --model required) and route brain to it
-deskdive provider add local_vllm --kind openai-compat --endpoint http://127.0.0.1:8000/v1 --model my-model
-deskdive provider route brain local_vllm
+ripcord provider add local_vllm --kind openai-compat --endpoint http://127.0.0.1:8000/v1 --model my-model
+ripcord provider route brain local_vllm
 
 # Store a secret via stdin without placing it in shell argv
-printf '%s\n' "$MY_API_KEY" | deskdive credential set work
+printf '%s\n' "$MY_API_KEY" | ripcord credential set work
 
-# Register DeskDive inside Claude Code without touching other settings
-deskdive connect claude-code
+# Register Ripcord inside Claude Code without touching other settings
+ripcord connect claude-code
 
 # Preview v0.3 -> v0.4 config migration before applying
-deskdive config migrate
+ripcord config migrate
 ```
 
-## 3. What local ACP uplinks are (`deskdive uplink`)
+## 3. What local ACP uplinks are (`ripcord uplink`)
 
-**ACP (Agent Client Protocol)** lets DeskDive talk to local command-line agents over stdin/stdout JSON-RPC without asking you to configure a separate API key.
+**ACP (Agent Client Protocol)** lets Ripcord talk to local command-line agents over stdin/stdout JSON-RPC without asking you to configure a separate API key.
 
-During first-run setup, DeskDive checks `PATH` for five supported local CLIs:
+During first-run setup, Ripcord checks `PATH` for five supported local CLIs:
 - `codex-acp`
 - `claude-agent-acp`
 - `qwen` (invoked with `--acp`)
 - `gemini` (invoked with `--acp`)
 - `qodercli` (invoked with `--acp`)
 
-If any are found, DeskDive lists them dynamically under setup step 2 (machines without them do not see those entries). Choosing one adds an `[uplinks.<name>]` entry so you can dispatch jobs via `deskdive uplink prompt` while permission requests route through DeskDive's native desktop approval card.
+If any are found, Ripcord lists them dynamically under setup step 2 (machines without them do not see those entries). Choosing one adds an `[uplinks.<name>]` entry so you can dispatch jobs via `ripcord uplink prompt` while permission requests route through Ripcord's native desktop approval card.
 
-## 4. MCP desktop tools (`deskdive mcp`)
+## 4. MCP desktop tools (`ripcord mcp`)
 
 | Tool | Purpose |
 | --- | --- |

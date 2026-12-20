@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
-use deskdive::{
+use ripcord::{
     audio, bench,
     cli::{
         Cli, Command, DaemonCommand, DaemonProcess, ExitStatusCode, bare_command, dispatch_config,
@@ -44,7 +44,7 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 fn default_toml_path() -> Result<PathBuf, Error> {
     Ok(default_config_dir()
         .ok_or("Home directory unavailable")?
-        .join("deskdive.toml"))
+        .join("ripcord.toml"))
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -57,7 +57,7 @@ fn needs_appkit(cli: &Cli) -> bool {
         Some(Command::Run { headless, .. }) => !headless,
         Some(Command::Doctor { .. })
         | Some(Command::SelfCheck)
-        | Some(Command::Daemon(deskdive::cli::DaemonCommand::Run)) => true,
+        | Some(Command::Daemon(ripcord::cli::DaemonCommand::Run)) => true,
         Some(Command::Bench { gui, .. }) => *gui,
         _ => false,
     }
@@ -103,10 +103,10 @@ fn cli_app_config(cli: &Cli) -> Result<AppConfig, Error> {
     {
         AppConfig::from_file(&default_file)?
     } else {
-        deskdive::config::legacy::normalize_v03(&cli_routes(cli)?)?
+        ripcord::config::legacy::normalize_v03(&cli_routes(cli)?)?
     };
     if text_only || matches!(cli.command, Some(Command::Bench { .. })) {
-        config.routing.speech = deskdive::config::RoleRoute::Named("disabled".into());
+        config.routing.speech = ripcord::config::RoleRoute::Named("disabled".into());
     }
     Ok(config)
 }
@@ -213,12 +213,12 @@ fn bind_runtime(
 ) -> Result<(ModelBundle, ControlRuntime, DecisionPlan), ModelError> {
     let plan = RoutePlan::resolve(app, &Catalog::builtin())?;
     let meter = SessionMeter::new(app.control.max_session_micro_usd);
-    meter.set_usage_sink(deskdive::telemetry::usage::auxiliary_usage_sink(
+    meter.set_usage_sink(ripcord::telemetry::usage::auxiliary_usage_sink(
         ledger.clone(),
     ));
     let mut models = plan.bind(app, store, Some(meter.clone()))?;
     models.speech =
-        deskdive::models::speech::with_eot(models.speech, app.control.speech_eot.as_ref())?;
+        ripcord::models::speech::with_eot(models.speech, app.control.speech_eot.as_ref())?;
     let (provider, model, tariff) = match &plan.brain {
         BrainPlan::Remote(route) => (
             route.engine.as_str(),
@@ -264,7 +264,7 @@ async fn launch(
     }
     #[cfg(target_os = "linux")]
     if let Some(gap_ms) = app.control.x11_repeat_key_gap_ms {
-        deskdive::desktop::X11Desktop::set_repeat_key_gap_ms(gap_ms);
+        ripcord::desktop::X11Desktop::set_repeat_key_gap_ms(gap_ms);
     }
     #[cfg(target_os = "linux")]
     let desktop = if resident {
@@ -275,7 +275,7 @@ async fn launch(
     #[cfg(not(target_os = "linux"))]
     let desktop = desktop::platform_desktop()?;
     if !local {
-        let models = deskdive::models::routing::build_models_for_app(&app, &store)?;
+        let models = ripcord::models::routing::build_models_for_app(&app, &store)?;
         return Ok(DesktopRuntime {
             desktop,
             models,
@@ -356,7 +356,7 @@ async fn launch(
         &app,
         ledger,
         Some(&hud),
-        (!headless).then(deskdive::tray::platform_tray),
+        (!headless).then(ripcord::tray::platform_tray),
         claim,
         resident.then(|| desktop.clone()),
     )?;
@@ -396,14 +396,14 @@ fn read_daemon_logs() -> io::Result<Vec<String>> {
 
 struct LocalDaemonProcess {
     config: Option<PathBuf>,
-    locale: Option<deskdive::i18n::Locale>,
-    hud_anchor: Option<deskdive::config::HudAnchor>,
-    hud_style: Option<deskdive::config::HudStyle>,
-    skin: Option<deskdive::config::SkinId>,
+    locale: Option<ripcord::i18n::Locale>,
+    hud_anchor: Option<ripcord::config::HudAnchor>,
+    hud_style: Option<ripcord::config::HudStyle>,
+    skin: Option<ripcord::config::SkinId>,
     hud_top_offset: u32,
     hud_scale: Option<f32>,
     #[cfg(target_os = "linux")]
-    session: Option<deskdive::session::Session>,
+    session: Option<ripcord::session::Session>,
     hud: overlay::HudOptions,
     app: AppConfig,
     config_path: PathBuf,
@@ -560,7 +560,7 @@ impl DaemonProcess for LocalDaemonProcess {
                     rt.block_on(client.request(IpcRequest::Status))
                     && status.instance.as_ref().is_some_and(|meta| {
                         meta.pid == pid
-                            && meta.protocol_version == deskdive::host::IPC_PROTOCOL_VERSION
+                            && meta.protocol_version == ripcord::host::IPC_PROTOCOL_VERSION
                     })
                 {
                     return Ok(());
@@ -611,7 +611,7 @@ fn open_private_log(path: &std::path::Path) -> io::Result<std::fs::File> {
     opts.open(path)
 }
 
-/// Whether a question may be put to the user. `deskdive mcp` never asks, even
+/// Whether a question may be put to the user. `ripcord mcp` never asks, even
 /// on a terminal: stdin carries the protocol, so a prompt would corrupt it.
 #[cfg(target_os = "linux")]
 fn may_ask(command: &Command, stdin_is_terminal: bool, stderr_is_terminal: bool) -> bool {
@@ -629,26 +629,26 @@ enum Plan {
     /// Ask the user which display server this is.
     Ask(String),
     /// Nobody can be asked, so use what the session itself declares.
-    Assume(deskdive::session::Session, String),
+    Assume(ripcord::session::Session, String),
     Fail(String),
 }
 
 #[cfg(target_os = "linux")]
 const HOW_TO_CHOOSE: &str =
-    "Choose with --session wayland or --session x11, or set DESKDIVE_SESSION.";
+    "Choose with --session wayland or --session x11, or set RIPCORD_SESSION.";
 
 /// `optional_display`: the command is useful without a desktop (`mcp`,
 /// `run --headless`). `explicit`: the user named the session with `--session`
-/// or `DESKDIVE_SESSION`, so a problem with it is theirs to hear about rather
+/// or `RIPCORD_SESSION`, so a problem with it is theirs to hear about rather
 /// than something to work around. `may_ask`: a question can safely be put.
 #[cfg(target_os = "linux")]
 fn plan(
-    outcome: &deskdive::session::Outcome,
+    outcome: &ripcord::session::Outcome,
     optional_display: bool,
     explicit: bool,
     may_ask: bool,
 ) -> Plan {
-    use deskdive::session::Outcome;
+    use ripcord::session::Outcome;
     match outcome {
         Outcome::Ready { .. } => Plan::Connect,
         Outcome::Headless if optional_display => {
@@ -656,7 +656,7 @@ fn plan(
         }
         Outcome::Headless => Plan::Fail(
             "No display found. Run inside a graphical session, or use \
-             `deskdive run --headless --text-only` for conversation only."
+             `ripcord run --headless --text-only` for conversation only."
                 .into(),
         ),
         // Variables point at a display server that is not there. As without any
@@ -672,13 +672,13 @@ fn plan(
         }
         Outcome::Unsupported { reason, .. } => Plan::Fail(reason.clone()),
         // The user's own input was wrong, for example a mistyped
-        // DESKDIVE_SESSION. Asking would paper over it.
+        // RIPCORD_SESSION. Asking would paper over it.
         Outcome::NeedsChoice {
             reason,
             fallback: None,
         } => Plan::Fail(format!("{reason}. {HOW_TO_CHOOSE}")),
         Outcome::NeedsChoice { reason, .. } if may_ask => Plan::Ask(reason.clone()),
-        // Where the signals merely disagree, do what DeskDive did before it
+        // Where the signals merely disagree, do what Ripcord did before it
         // could tell, rather than refuse to start.
         Outcome::NeedsChoice {
             reason,
@@ -690,8 +690,8 @@ fn plan(
 /// Whether native Wayland is what the decision needs, so that failing to start
 /// it is the new code's doing and not the user's X11 setup.
 #[cfg(target_os = "linux")]
-fn needs_wayland(outcome: &deskdive::session::Outcome) -> bool {
-    use deskdive::session::{Outcome, Session};
+fn needs_wayland(outcome: &ripcord::session::Outcome) -> bool {
+    use ripcord::session::{Outcome, Session};
     match outcome {
         Outcome::Ready { control, .. } => control.backend == Session::Wayland,
         Outcome::Unsupported { session, .. } => *session == Session::Wayland,
@@ -707,7 +707,7 @@ fn needs_wayland(outcome: &deskdive::session::Outcome) -> bool {
 /// `platform_desktop`, `doctor` and the overlay share, so it is made once.
 #[cfg(target_os = "linux")]
 fn linux_desktop(command: &Command) -> Result<Arc<dyn DesktopBackend>, Error> {
-    use deskdive::session::{self, Outcome};
+    use ripcord::session::{self, Outcome};
     use std::io::IsTerminal;
 
     // These can run without a display, for conversation and tool discovery.
@@ -744,7 +744,7 @@ fn linux_desktop(command: &Command) -> Result<Arc<dyn DesktopBackend>, Error> {
                 let path = session::remember(answer.session)?;
                 eprintln!(
                     "Saved to {}. To be asked again, run with --forget-session, \
-                     for example `deskdive run --forget-session`.",
+                     for example `ripcord run --forget-session`.",
                     path.display()
                 );
             }
@@ -792,7 +792,7 @@ struct ExitCodeError {
 
 impl std::fmt::Display for ExitCodeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&deskdive::cli::machine_error(self.code))
+        f.write_str(&ripcord::cli::machine_error(self.code))
     }
 }
 
@@ -839,26 +839,26 @@ fn record_error(cli: &Cli, code: &str, message: &str) -> Result<(), Error> {
 async fn execute(mut cli: Cli) -> Result<(), Error> {
     #[cfg(target_os = "linux")]
     let requested_session = cli.session.map(|s| match s {
-        deskdive::session::Session::X11 => "x11".to_owned(),
-        deskdive::session::Session::Wayland => "wayland".to_owned(),
+        ripcord::session::Session::X11 => "x11".to_owned(),
+        ripcord::session::Session::Wayland => "wayland".to_owned(),
     });
     #[cfg(not(target_os = "linux"))]
     let requested_session: Option<String> = None;
     #[cfg(target_os = "linux")]
     {
         if cli.forget_session {
-            match deskdive::session::forget()? {
+            match ripcord::session::forget()? {
                 true => eprintln!("Forgot the saved display server choice."),
                 false => eprintln!("No saved display server choice to forget."),
             }
         }
         if let Some(session) = cli.session {
-            deskdive::session::set_requested(session);
+            ripcord::session::set_requested(session);
         }
     }
     #[cfg(all(target_os = "linux", feature = "wayland"))]
     if let Some(Command::Register { overwrite }) = &cli.command {
-        let path = deskdive::desktop::kwin::register_current(*overwrite)?;
+        let path = ripcord::desktop::kwin::register_current(*overwrite)?;
         print_result_localized(
             &serde_json::json!({"registered":path}),
             cli.json,
@@ -1176,7 +1176,7 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
             // Printing changes nothing, so forgetting would silently not happen.
             return Err(
                 "--forget-session cannot be combined with `mcp --print-config`, \
-                 which only prints. Run `deskdive run --forget-session` on its own first."
+                 which only prints. Run `ripcord run --forget-session` on its own first."
                     .into(),
             );
         }
@@ -1194,7 +1194,7 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
         #[cfg(target_os = "linux")]
         if let Some(session) = cli
             .session
-            .or_else(|| std::env::var("DESKDIVE_SESSION").ok()?.parse().ok())
+            .or_else(|| std::env::var("RIPCORD_SESSION").ok()?.parse().ok())
         {
             command.extend([PathBuf::from("--session"), PathBuf::from(session.id())]);
         }
@@ -1213,7 +1213,7 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
                 PathBuf::from(scale.to_string()),
             ]);
         }
-        let config = serde_json::json!({"mcp":{"servers":{"deskdive":{
+        let config = serde_json::json!({"mcp":{"servers":{"ripcord":{
             "type":"local", "command":serde_json::to_value(command)?
         }}}});
         let mut stdout = io::stdout().lock();
@@ -1230,13 +1230,13 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
                 .with_ansi(false)
                 .without_time()
                 .with_filter(tracing_subscriber::filter::filter_fn(|meta| {
-                    meta.target().starts_with("deskdive")
+                    meta.target().starts_with("ripcord")
                 })),
         )
         .init();
     #[cfg(target_os = "macos")]
     if needs_appkit(&cli) {
-        return deskdive::overlay::run_with_appkit(move || start(cli))?;
+        return ripcord::overlay::run_with_appkit(move || start(cli))?;
     }
     start(cli)
 }
@@ -1277,7 +1277,7 @@ fn main() -> ExitCode {
                         serde_json::json!({"ok":false,"error":code.name(),"detail":e.to_string()})
                     );
                 }
-                eprintln!("DeskDive: {e}");
+                eprintln!("Ripcord: {e}");
             }
             code.into()
         }
@@ -1287,18 +1287,18 @@ fn main() -> ExitCode {
 #[test]
 fn appkit_only_starts_for_commands_that_use_the_hud() {
     let check = |args: &[&str]| needs_appkit(&Cli::try_parse_from(args).unwrap());
-    assert!(check(&["deskdive", "mcp"]));
-    assert!(!check(&["deskdive", "mcp", "--headless"]));
-    assert!(!check(&["deskdive", "mcp", "--print-config"]));
-    assert!(!check(&["deskdive", "run", "--headless"]));
-    assert!(check(&["deskdive", "doctor"]));
-    assert!(check(&["deskdive", "self-check"]));
-    assert!(check(&["deskdive", "daemon", "run"]));
+    assert!(check(&["ripcord", "mcp"]));
+    assert!(!check(&["ripcord", "mcp", "--headless"]));
+    assert!(!check(&["ripcord", "mcp", "--print-config"]));
+    assert!(!check(&["ripcord", "run", "--headless"]));
+    assert!(check(&["ripcord", "doctor"]));
+    assert!(check(&["ripcord", "self-check"]));
+    assert!(check(&["ripcord", "daemon", "run"]));
 }
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use deskdive::session::{Control, How, Outcome, Session};
+    use ripcord::session::{Control, How, Outcome, Session};
 
     use super::*;
 
@@ -1364,7 +1364,7 @@ mod tests {
 
     fn typo() -> Outcome {
         Outcome::NeedsChoice {
-            reason: "DESKDIVE_SESSION: 'mir' is not 'wayland' or 'x11'".into(),
+            reason: "RIPCORD_SESSION: 'mir' is not 'wayland' or 'x11'".into(),
             fallback: None,
         }
     }
@@ -1474,13 +1474,13 @@ mod tests {
         .unwrap();
         configure_host_roles(&mut app, &store, false).unwrap();
         assert_eq!(app.routing.brain.provider(), "peer");
-        deskdive::models::routing::build_models_for_app(&app, &store).unwrap();
+        ripcord::models::routing::build_models_for_app(&app, &store).unwrap();
     }
 
     #[test]
     fn runtime_prices_the_catalog_default_and_shares_the_session_limit() {
-        use deskdive::config::SecretValue;
-        use deskdive::models::brain::Usage;
+        use ripcord::config::SecretValue;
+        use ripcord::models::brain::Usage;
         let dir = tempfile::tempdir().unwrap();
         let store = EnvFileStore::new(dir.path().join("env"));
         store.store("fixture", &SecretValue::new("test")).unwrap();

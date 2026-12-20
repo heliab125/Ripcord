@@ -5,7 +5,7 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use deskdive::{
+use ripcord::{
     audio::{AudioTap, TapSource},
     config::RecordingSettings,
     recording::{
@@ -20,7 +20,7 @@ static HUD_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn hud_snapshot_tracks_exclusion_until_cleared() {
-    use deskdive::{desktop::Rect, overlay::hud_snapshot};
+    use ripcord::{desktop::Rect, overlay::hud_snapshot};
 
     let _lock = HUD_LOCK.lock().unwrap();
     let area = Rect {
@@ -37,7 +37,7 @@ fn hud_snapshot_tracks_exclusion_until_cleared() {
 
     #[cfg(target_os = "windows")]
     {
-        use deskdive::recording::windows::WinRecorder;
+        use ripcord::recording::windows::WinRecorder;
 
         let settings = RecordingSettings {
             include_hud: false,
@@ -61,7 +61,7 @@ fn hud_snapshot_tracks_exclusion_until_cleared() {
 
 #[test]
 fn hud_pixels_are_retained_only_while_recording() {
-    use deskdive::{desktop::Rect, overlay::hud_snapshot};
+    use ripcord::{desktop::Rect, overlay::hud_snapshot};
 
     let _lock = HUD_LOCK.lock().unwrap();
     let area = Rect {
@@ -101,11 +101,11 @@ fn private_directory_and_atomic_publication_with_utc_collision_suffixes() {
         assert_eq!(
             path,
             dir.join(format!(
-                ".deskdive-20000229-123456-{}.part.mp4",
+                ".ripcord-20000229-123456-{}.part.mp4",
                 std::process::id()
             ))
         );
-        let final_path = dir.join(format!("deskdive-20000229-123456{suffix}.mp4"));
+        let final_path = dir.join(format!("ripcord-20000229-123456{suffix}.mp4"));
         fs::write(&path, format!("movie{suffix}")).unwrap();
         assert!(!final_path.exists());
         assert_eq!(part.finalize().unwrap(), final_path);
@@ -116,7 +116,7 @@ fn private_directory_and_atomic_publication_with_utc_collision_suffixes() {
         );
     }
     assert_eq!(
-        fs::read_to_string(dir.join("deskdive-20000229-123456.mp4")).unwrap(),
+        fs::read_to_string(dir.join("ripcord-20000229-123456.mp4")).unwrap(),
         "movie"
     );
     #[cfg(unix)]
@@ -572,9 +572,9 @@ fn predicted_playback_does_not_skip_earlier_mic_audio() {
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_recording_probe_and_isolated_x11_mux() {
-    use deskdive::recording::{audio::timestamp_ns, linux::LinuxRecorder};
+    use ripcord::recording::{audio::timestamp_ns, linux::LinuxRecorder};
     use std::process::Command;
-    const MODE: &str = "DESKDIVE_TEST_FFMPEG";
+    const MODE: &str = "RIPCORD_TEST_FFMPEG";
     let mut config = RecordingSettings::default();
     match std::env::var(MODE).as_deref() {
         Ok("missing") => {

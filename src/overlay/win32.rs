@@ -38,7 +38,7 @@ use crate::desktop::win32::{
     is_own_input, take_overlay_press,
 };
 
-const CLASS: PCWSTR = w!("DeskDive.Layer");
+const CLASS: PCWSTR = w!("Ripcord.Layer");
 
 fn backend(error: io::Error) -> OverlayError {
     OverlayError::Backend(error.to_string())

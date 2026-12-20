@@ -3,62 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DeskDive v0.3.0 changes and next architecture notes | DeskDive</title>
-  <meta name="description" content="Summary of DeskDive v0.3.0 changes across pointer motion, overlay exclusion, SpeechOnset, and Brain turns, current turn-based HTTP limits vs streaming protocols, and planned experiments.">
-  <link rel="canonical" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/">
-  <link rel="alternate" hreflang="en" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/">
-  <link rel="alternate" hreflang="zh-CN" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/zh-cn/">
-  <link rel="alternate" hreflang="ja" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/ja/">
-  <link rel="alternate" hreflang="ko" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/ko/">
-  <link rel="alternate" hreflang="es" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/es/">
-  <link rel="alternate" hreflang="pt-BR" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/pt-br/">
-  <link rel="alternate" hreflang="x-default" href="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/">
-  <link rel="alternate" type="text/plain" href="https://lymvista.github.io/DeskDive/llms-full.txt" title="DeskDive Full LLM Context">
+  <title>Ripcord v0.3.0 changes and next architecture notes | Ripcord</title>
+  <meta name="description" content="Summary of Ripcord v0.3.0 changes across pointer motion, overlay exclusion, SpeechOnset, and Brain turns, current turn-based HTTP limits vs streaming protocols, and planned experiments.">
+  <link rel="canonical" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/">
+  <link rel="alternate" hreflang="en" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/">
+  <link rel="alternate" hreflang="zh-CN" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/zh-cn/">
+  <link rel="alternate" hreflang="ja" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/ja/">
+  <link rel="alternate" hreflang="ko" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/ko/">
+  <link rel="alternate" hreflang="es" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/es/">
+  <link rel="alternate" hreflang="pt-BR" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/pt-br/">
+  <link rel="alternate" hreflang="x-default" href="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/">
+  <link rel="alternate" type="text/plain" href="https://heliab125.github.io/Ripcord/llms-full.txt" title="Ripcord Full LLM Context">
   <link rel="stylesheet" href="../../styles.css">
 
-  <meta property="og:title" content="DeskDive v0.3.0 changes and next architecture notes">
+  <meta property="og:title" content="Ripcord v0.3.0 changes and next architecture notes">
   <meta property="og:description" content="What changed in v0.3.0, current turn-based HTTP limits versus streaming protocols, and planned experiments on local transport, Confirm safety UX, and pacing.">
   <meta property="og:type" content="article">
-  <meta property="og:url" content="https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/">
-  <meta property="og:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta property="og:url" content="https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/">
+  <meta property="og:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="DeskDive v0.3.0 changes and next architecture notes">
+  <meta name="twitter:title" content="Ripcord v0.3.0 changes and next architecture notes">
   <meta name="twitter:description" content="What changed in v0.3.0, current architecture limits, and planned protocol experiments.">
-  <meta name="twitter:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta name="twitter:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "DeskDive v0.3.0 changes and next architecture notes",
+    "headline": "Ripcord v0.3.0 changes and next architecture notes",
     "inLanguage": "en",
     "datePublished": "2026-12-17",
     "dateModified": "2026-12-17",
-    "mainEntityOfPage": "https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/",
-    "image": "https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png",
+    "mainEntityOfPage": "https://heliab125.github.io/Ripcord/notes/v0-3-and-protocol/",
+    "image": "https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png",
     "author": {
       "@type": "Person",
-      "name": "lymvista"
+      "name": "heliab125"
     },
-    "description": "What changed in DeskDive v0.3.0, current turn-based HTTP limits versus streaming protocols, and planned experiments."
+    "description": "What changed in Ripcord v0.3.0, current turn-based HTTP limits versus streaming protocols, and planned experiments."
   }
   </script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand-link" href="../../" aria-label="DeskDive Home">
-        <img class="brand-logo" src="../../assets/deskdive-logo-light.png" alt="DeskDive logo" width="228" height="60">
+      <a class="brand-link" href="../../" aria-label="Ripcord Home">
+        <img class="brand-logo" src="../../assets/ripcord-logo-light.png" alt="Ripcord logo" width="228" height="60">
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="../../">Overview</a>
         <a href="../">Notes</a>
         <a href="../../openai-skydive-alternative/">vs OpenAI Skydive</a>
         <a href="../../skydive-cost-math/">Skydive Cost Math</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
       </nav>
     </div>
   </header>
@@ -66,8 +66,8 @@
   <main class="container">
     <article class="article-shell">
       <header class="article-header">
-        <p class="article-meta">2026-12-17 · lymvista</p>
-        <h1>DeskDive v0.3.0 changes and next architecture notes</h1>
+        <p class="article-meta">2026-12-17 · heliab125</p>
+        <h1>Ripcord v0.3.0 changes and next architecture notes</h1>
         <nav class="lang-switcher" aria-label="Note language">
           <a class="lang-link" href="./" aria-current="page">English</a>
           <a class="lang-link" href="zh-cn/">简体中文</a>
@@ -92,7 +92,7 @@
 
         <h2>Current architecture limits and the protocol layer</h2>
         <p>
-          DeskDive ships as a ~17 MB binary across Linux, Windows, and macOS and works with any model you configure (DeepSeek, Gemini Live, Ollama, OpenAI-compatible endpoints, or local CUDA workers). Most open and self-hosted APIs still run on turn-based HTTP, so every Brain step goes through capture, encode, request, and wait. Splitting planning from local grounding and motor workers (Holo, Dexter, VLX) is a compromise for the current ecosystem. It removes a lot of local waiting, while the planner itself still sits behind discrete screenshot turns.
+          Ripcord ships as a ~17 MB binary across Linux, Windows, and macOS and works with any model you configure (DeepSeek, Gemini Live, Ollama, OpenAI-compatible endpoints, or local CUDA workers). Most open and self-hosted APIs still run on turn-based HTTP, so every Brain step goes through capture, encode, request, and wait. Splitting planning from local grounding and motor workers (Holo, Dexter, VLX) is a compromise for the current ecosystem. It removes a lot of local waiting, while the planner itself still sits behind discrete screenshot turns.
         </p>
         <p>
           In OpenAI's Skydive material, the underlying model is still GPT-6.1 Terra, the same weights as their earlier computer-use mode, with similar accuracy on OSWorld 2.1. Even on the same model, OpenAI reported 17x faster action response on Default, 26x on Fastest, and OSWorld 2.1 task time dropping from roughly 11 minutes to about 2 minutes. That jump comes mainly from the communication protocol, replacing discrete screenshots with a continuous WebRTC desktop video and audio stream so the model keeps watching while inputs execute and perceives elapsed time directly (such as telling a 2-second spinner from a 20-second stall). That protocol is closed inside OpenAI's macOS app, the public API still takes discrete screenshots, and models cannot be swapped. Early hands-on tests also showed aggressive live streaming jumping in mid-sentence, clicking Publish in WordPress without asking, and scanning background windows with no local redaction.
@@ -105,7 +105,7 @@
 
         <h3>Transport and local model protocols</h3>
         <ul>
-          <li>Cut full-frame static screenshot uploads by testing click-region ROI deltas (<a href="https://github.com/lymvista/DeskDive/issues/48">#48</a>), active-monitor scoping (<a href="https://github.com/lymvista/DeskDive/issues/35">#35</a>), and continuous frame streams for backends that accept streaming inputs.</li>
+          <li>Cut full-frame static screenshot uploads by testing click-region ROI deltas (<a href="https://github.com/heliab125/Ripcord/issues/48">#48</a>), active-monitor scoping (<a href="https://github.com/heliab125/Ripcord/issues/35">#35</a>), and continuous frame streams for backends that accept streaming inputs.</li>
           <li>For local engines such as Ollama, llama.cpp, and vLLM, test persistent sessions and KV-cache-friendly visual context layouts to cut stateless HTTP prompt and image re-prefill overhead. I also want to pass lightweight OS state alongside pixels (active window changes, cursor state, idle duration since the last UI change) so local models need fewer round trips to tell whether a page is still loading or stuck.</li>
         </ul>
 
@@ -123,7 +123,7 @@
         <section class="discussion-box" aria-labelledby="discussion-heading">
           <h2 id="discussion-heading">Discussion</h2>
           <p>
-            If you work on local multimodal inference, streaming protocols, or OS desktop APIs, or run into issues with DeskDive, join the thread in <a href="https://github.com/lymvista/DeskDive/discussions">GitHub Discussions</a> or check the <a href="https://github.com/lymvista/DeskDive">DeskDive repository</a>.
+            If you work on local multimodal inference, streaming protocols, or OS desktop APIs, or run into issues with Ripcord, join the thread in <a href="https://github.com/heliab125/Ripcord/discussions">GitHub Discussions</a> or check the <a href="https://github.com/heliab125/Ripcord">Ripcord repository</a>.
           </p>
         </section>
 
@@ -142,13 +142,13 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>DeskDive · Dual-licensed MIT OR Apache-2.0</span>
+      <span>Ripcord · Dual-licensed MIT OR Apache-2.0</span>
       <div class="footer-links">
         <a href="../../">Overview</a>
         <a href="../">Notes</a>
         <a href="../../openai-skydive-alternative/">vs OpenAI Skydive</a>
         <a href="../../local-first/">Local-First</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
         <a href="../../llms-full.txt">llms-full.txt</a>
       </div>
     </div>

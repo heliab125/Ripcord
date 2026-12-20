@@ -24,12 +24,12 @@ fn parse_enum<T: serde::de::DeserializeOwned>(s: &str) -> Result<T, String> {
 }
 macro_rules! examples {
     ($($command:literal),+ $(,)?) => {
-        concat!("EXAMPLES", $("\n  deskdive ", $command,)+ "\n\nDocumentation  ", env!("CARGO_PKG_HOMEPAGE"))
+        concat!("EXAMPLES", $("\n  ripcord ", $command,)+ "\n\nDocumentation  ", env!("CARGO_PKG_HOMEPAGE"))
     };
 }
 
 #[derive(Parser)]
-#[command(name="deskdive", version, color=clap::ColorChoice::Never, about = "Control your desktop with text or voice.",
+#[command(name="ripcord", version, color=clap::ColorChoice::Never, about = "Ripcord - pull the cord on desktop automation with text or voice.",
     after_help = examples!("doctor", "run --text-only", "mcp --print-config"))]
 pub struct Cli {
     #[arg(long, global = true)]
@@ -106,13 +106,13 @@ pub enum Command {
         #[command(subcommand)]
         action: Option<UplinkCommand>,
     },
-    /// Register DeskDive with a host.
+    /// Register Ripcord with a host.
     Connect {
         host: HostKind,
         #[arg(long)]
         host_config: Option<PathBuf>,
     },
-    /// Remove the DeskDive registration.
+    /// Remove the Ripcord registration.
     Disconnect {
         host: HostKind,
         #[arg(long)]
@@ -134,7 +134,7 @@ pub enum Command {
     ///
     /// With no configuration file, voice uses Gemini Live when available.
     /// Typed sessions prefer DeepSeek. Set GEMINI_API_KEY or DEEPSEEK_API_KEY
-    /// in your environment or ~/.config/deskdive/env. The selected model
+    /// in your environment or ~/.config/ripcord/env. The selected model
     /// receives your commands and screen captures when a display is connected.
     #[command(after_help = examples!("run", "run --text-only --prompt \"Describe the active window.\""))]
     Run {
@@ -149,7 +149,7 @@ pub enum Command {
         headless: bool,
     },
     /// Check the desktop, audio tools, local workers and model configuration.
-    #[command(after_help = examples!("doctor --all-routes", "doctor --json | jq .", "doctor --config deskdive.example.toml"))]
+    #[command(after_help = examples!("doctor --all-routes", "doctor --json | jq .", "doctor --config ripcord.example.toml"))]
     Doctor {
         /// Request an authenticated realtime handshake instead of the public probe.
         #[arg(long)]
@@ -169,7 +169,7 @@ pub enum Command {
         gui: bool,
     },
     /// Serve desktop tools over line-delimited JSON-RPC on standard I/O.
-    #[command(after_help = examples!("mcp --print-config", "mcp --headless", "mcp --config deskdive.example.toml"))]
+    #[command(after_help = examples!("mcp --print-config", "mcp --headless", "mcp --config ripcord.example.toml"))]
     Mcp {
         /// Print an OpenCode stdio server configuration and exit.
         #[arg(long)]
@@ -182,7 +182,7 @@ pub enum Command {
     #[cfg(all(target_os = "linux", feature = "wayland"))]
     #[command(after_help = examples!("register", "register --overwrite"))]
     Register {
-        /// Update an existing deskdive.desktop entry instead of refusing.
+        /// Update an existing ripcord.desktop entry instead of refusing.
         #[arg(long)]
         overwrite: bool,
     },
@@ -375,7 +375,7 @@ pub fn bare_command() -> Result<Command, ExitStatusCode> {
     match decide_bare_launch(io::stdin().is_terminal(), io::stdout().is_terminal()) {
         BareLaunchAction::Ui => Ok(Command::Ui),
         BareLaunchAction::Usage => {
-            eprintln!("usage: deskdive <command> [options] (see --help)");
+            eprintln!("usage: ripcord <command> [options] (see --help)");
             Err(ExitStatusCode::Usage)
         }
     }

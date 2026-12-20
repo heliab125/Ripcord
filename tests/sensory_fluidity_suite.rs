@@ -6,7 +6,7 @@ pub mod support;
 #[path = "fixtures/xvfb.rs"]
 mod xvfb;
 
-use deskdive::{control::*, desktop::*, models::*, overlay::*, ui_copy::ERR_DRIFT_CANCELLED};
+use ripcord::{control::*, desktop::*, models::*, overlay::*, ui_copy::ERR_DRIFT_CANCELLED};
 use futures::{FutureExt, StreamExt, TryStreamExt, future::pending, poll, stream};
 use serde_json::json;
 use std::{
@@ -1645,7 +1645,7 @@ async fn continuous_release_accepts_120_ms_drift_and_rejects_121_even_in_calm() 
 #[tokio::test]
 async fn native_trail_and_canvas_replay_without_raw_input() -> Result<(), Box<dyn std::error::Error>>
 {
-    use deskdive::telemetry::history::*;
+    use ripcord::telemetry::history::*;
     use x11rb::{
         connection::Connection,
         protocol::{
@@ -1653,7 +1653,7 @@ async fn native_trail_and_canvas_replay_without_raw_input() -> Result<(), Box<dy
             xproto::{ConnectionExt as _, ImageFormat},
         },
     };
-    const CHILD: &str = "DESKDIVE_XVFB_TRAIL_CHILD";
+    const CHILD: &str = "RIPCORD_XVFB_TRAIL_CHILD";
     if std::env::var_os(CHILD).is_none() {
         let (_display_lock, mut xvfb) = xvfb::command("182")?;
         let status = xvfb

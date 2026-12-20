@@ -1,15 +1,15 @@
 # Architecture and Extension Guide
 
-DeskDive `v0.4.0` organizes the codebase into clear, decoupled layers so new models, desktop environments, and agent integrations plug into existing interfaces instead of patching across unrelated modules.
+Ripcord `v0.4.0` organizes the codebase into clear, decoupled layers so new models, desktop environments, and agent integrations plug into existing interfaces instead of patching across unrelated modules.
 
 ## System overview
 
 ```mermaid
 flowchart TB
   subgraph L1["1. Entry Points"]
-    UI["deskdive ui\n(Wizard + 4-view TUI)"]
+    UI["ripcord ui\n(Wizard + 4-view TUI)"]
     CLI["18 CLI commands\n(--json)"]
-    MCP["deskdive mcp / connect\n(Claude Code, Codex, OpenCode, Cursor)"]
+    MCP["ripcord mcp / connect\n(Claude Code, Codex, OpenCode, Cursor)"]
     ACP["Local ACP uplinks\n(qwen, gemini, codex-acp, claude-agent-acp)"]
     HUD["Native HUD & Tray\n(Pill, Companion, Confirm cards)"]
   end
@@ -47,19 +47,19 @@ In `v0.3`, a single interactive loop mixed display calls, model turns, overlays,
 `v0.4.0` separates responsibilities into explicit contracts:
 
 1. **Entry points (`src/cli/`, `src/tui/`, `src/mcp.rs`, `src/connect/`, `src/overlay/`, `src/tray/`)**
-   All user-facing surfaces talk to the same daemon IPC or direct control interfaces. The TUI never duplicates safety logic, and `deskdive connect` edits only DeskDive's own MCP entry inside supported host configurations.
+   All user-facing surfaces talk to the same daemon IPC or direct control interfaces. The TUI never duplicates safety logic, and `ripcord connect` edits only Ripcord's own MCP entry inside supported host configurations.
 2. **Resident daemon and local IPC (`src/daemon/`, `src/host/`)**
-   A single background process owns active desktop sessions under an exclusive lock (`DesktopClaim`). Local IPC runs over a `0700` Unix domain socket (falling back cleanly to `$XDG_RUNTIME_DIR` or `/tmp/deskdive-<uid>-<hash>` when `$HOME` exceeds `SUN_LEN`) or a current-SID-restricted Windows Named Pipe. Local ACP agent jobs (`src/daemon/acp.rs`, `src/daemon/uplink.rs`) run through this same layer so permission prompts reach the native desktop card.
+   A single background process owns active desktop sessions under an exclusive lock (`DesktopClaim`). Local IPC runs over a `0700` Unix domain socket (falling back cleanly to `$XDG_RUNTIME_DIR` or `/tmp/ripcord-<uid>-<hash>` when `$HOME` exceeds `SUN_LEN`) or a current-SID-restricted Windows Named Pipe. Local ACP agent jobs (`src/daemon/acp.rs`, `src/daemon/uplink.rs`) run through this same layer so permission prompts reach the native desktop card.
 3. **Single-writer control and safety gate (`src/control/`)**
    `Owner`, `Authority`, `Gate`, and `Motion` enforce execution modes (`standard`, `confirm_all`, `dry_run`), physical input takeover pause, instant stop, repeat guards, and the `Calm` `300 ms` pre-click guard. External MCP calls and synthetic inputs cannot approve `Confirm` or ACP permission cards.
 4. **Five-role inference router (`src/models/`, `src/config/`)**
-   `Catalog` resolves provider definitions and role bindings from `deskdive.toml` (`version = 1`) into a unified `RoutePlan` across bounded HTTP and realtime WebSocket exchanges (`src/models/exchange/`). Generic endpoints never silently substitute stale default model IDs.
+   `Catalog` resolves provider definitions and role bindings from `ripcord.toml` (`version = 1`) into a unified `RoutePlan` across bounded HTTP and realtime WebSocket exchanges (`src/models/exchange/`). Generic endpoints never silently substitute stale default model IDs.
 5. **Four unified desktop backends (`src/desktop/`)**
    `driver.rs` defines the shared capture, input, monitor, and window contract implemented by `x11/`, `wayland.rs` + `kwin.rs`, `macos/`, and `win32/`. Each backend reports supported capabilities explicitly; when a native Wayland compositor cannot verify physical input origin, confirmation cards return `Unavailable`.
 6. **Private state and telemetry (`src/config/memory.rs`, `src/telemetry/`)**
-   Secrets stay in the environment or owner-only credential store (`0600`), memory rejects secret-like lines and scopes symlink checks to DeskDive's own config/memory boundaries, and token/latency ledgers power `deskdive usage` and `deskdive history`.
+   Secrets stay in the environment or owner-only credential store (`0600`), memory rejects secret-like lines and scopes symlink checks to Ripcord's own config/memory boundaries, and token/latency ledgers power `ripcord usage` and `ripcord history`.
 
-## Where to extend DeskDive
+## Where to extend Ripcord
 
 | Task | Primary files |
 | --- | --- |
@@ -79,4 +79,4 @@ In `v0.3`, a single interactive loop mixed display calls, model turns, overlays,
 
 - After `v0.4.0` lands on `main`, development returns to open PR intake and regular `v0.4.x` releases to absorb queued and new community PRs faster.
 - Planned internal cleanup for `v0.4.x` includes splitting `src/desktop/wayland.rs`, trimming `Overlay` trait defaults, and moving shared value types into a neutral module without changing public CLI or config contracts.
-- Compatibility across four operating systems and multiple compositors may still have uncovered edge cases. Issues and PRs with `deskdive doctor --json` output are welcome.
+- Compatibility across four operating systems and multiple compositors may still have uncovered edge cases. Issues and PRs with `ripcord doctor --json` output are welcome.

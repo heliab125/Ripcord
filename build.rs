@@ -19,11 +19,11 @@ fn main() {
             .clone()
             .file(fixture)
             .cargo_metadata(false)
-            .compile("deskdive_capture_fixture");
+            .compile("ripcord_capture_fixture");
         let recorder = "src/recording/macos_recorder.m";
         println!("cargo:rerun-if-changed={recorder}");
-        build.clone().file(recorder).compile("deskdive_recorder");
-        build.file(file).compile("deskdive_capture");
+        build.clone().file(recorder).compile("ripcord_recorder");
+        build.file(file).compile("ripcord_capture");
         for framework in [
             "AVFoundation",
             "VideoToolbox",

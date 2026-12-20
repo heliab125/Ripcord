@@ -253,7 +253,7 @@ fn command_class() -> Result<Id, OverlayError> {
     extern "C" fn can_key(_: Id, _: Id) -> ObjcBool {
         YES
     }
-    let name = c"DeskDiveCommandPanel";
+    let name = c"RipcordCommandPanel";
     let existing = class(name);
     if !existing.is_null() {
         return Ok(existing);
@@ -274,7 +274,7 @@ fn command_class() -> Result<Id, OverlayError> {
             ) == NO
             || class_addMethod(
                 cls,
-                sel_registerName(c"deskdiveGeometryChanged:".as_ptr()),
+                sel_registerName(c"ripcordGeometryChanged:".as_ptr()),
                 geometry_changed as *const c_void,
                 c"v@:@".as_ptr(),
             ) == NO
@@ -323,7 +323,7 @@ impl Panel {
                     (workspace, NSWorkspaceActiveSpaceDidChangeNotification),
                 ] {
                     msg!(source,c"addObserver:selector:name:object:",(),Id=>p,
-                        Id=>sel_registerName(c"deskdiveGeometryChanged:".as_ptr()),Id=>notification,Id=>null_mut());
+                        Id=>sel_registerName(c"ripcordGeometryChanged:".as_ptr()),Id=>notification,Id=>null_mut());
                 }
             }
             msg!(p, c"setReleasedWhenClosed:", (), ObjcBool => NO);

@@ -794,7 +794,7 @@ mod tests {
         assert!(key.huds().windows.is_empty());
     }
 
-    const CHILD: &str = "DESKDIVE_XVFB_COMPOSITE_CHILD";
+    const CHILD: &str = "RIPCORD_XVFB_COMPOSITE_CHILD";
 
     // Never claim a compositor selection or redirect windows on the user's display.
     fn run_xvfb(test: &str, mode: &str, options: &str) -> XResult<()> {
@@ -1440,7 +1440,7 @@ mod tests {
             Some(b"Ubuntu   24.04\t[Running]"),
             Some(b"VirtualBox Machine\0VirtualBox Machine\0"),
         )?;
-        let pill = make_client(Some(b"DeskDive Pill"), None, Some(b"deskdive\0DeskDive\0"))?;
+        let pill = make_client(Some(b"Ripcord Pill"), None, Some(b"ripcord\0Ripcord\0"))?;
         c.change_property32(PropMode::REPLACE, pill, pill_atom, AtomEnum::CARDINAL, &[1])?
             .check()?;
         let malformed_net_name = make_client(

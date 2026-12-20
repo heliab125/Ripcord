@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use deskdive::{
+use ripcord::{
     config::MemoryStore,
     control::*,
     desktop::*,
@@ -356,7 +356,7 @@ async fn intervention_capability_and_live_input_monitor_are_independent_prerequi
 
 #[tokio::test]
 async fn paused_reload_retains_the_snapshot_until_the_next_dialogue() {
-    const CHILD: &str = "DESKDIVE_CONTROL_MEMORY_HOME";
+    const CHILD: &str = "RIPCORD_CONTROL_MEMORY_HOME";
     if std::env::var_os(CHILD).is_none() {
         let root = tempfile::tempdir().unwrap();
         assert!(
@@ -382,7 +382,7 @@ async fn paused_reload_retains_the_snapshot_until_the_next_dialogue() {
     let mut cfg = config();
     cfg.memory.enabled = true;
     let store = MemoryStore::new(
-        deskdive::config::default_config_dir().unwrap(),
+        ripcord::config::default_config_dir().unwrap(),
         &cfg.memory.profile,
     )
     .unwrap();

@@ -485,7 +485,7 @@ pub(super) fn events() -> BoxStream<'static, Result<InputEvent, DesktopError>> {
     let (tx, rx) = broadcast::channel(512);
     let (ready, installed) = mpsc::sync_channel(1);
     let thread = std::thread::Builder::new()
-        .name("deskdive-input".into())
+        .name("ripcord-input".into())
         .spawn(move || {
             if let Err(error) = watch(&tx, ready) {
                 let _ = tx.send(Err(error.to_string()));

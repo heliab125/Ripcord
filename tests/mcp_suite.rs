@@ -4,7 +4,7 @@ pub mod support;
 use std::sync::Arc;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use deskdive::{
+use ripcord::{
     control::{ControlHandle, ExecutionMode, GrantOwner, SessionState},
     desktop::{FakeDesktop, InputKind, MonitorInfo, Primitive, Rect},
     mcp::{serve_rw, serve_rw_attached},
@@ -519,9 +519,9 @@ async fn mcp_delete_requires_local_review_no_tool_can_confirm_or_bypass_it() {
         SessionState::Reviewing
     );
     for key in ["Ctrl", "Enter"] {
-        io.input.push(deskdive::desktop::InputEvent {
+        io.input.push(ripcord::desktop::InputEvent {
             server_time_ms: None,
-            source: deskdive::desktop::InputSource::Synthetic,
+            source: ripcord::desktop::InputSource::Synthetic,
             at: tokio::time::Instant::now(),
             kind: InputKind::Key {
                 key: key.into(),
@@ -776,7 +776,7 @@ async fn invalid_roi_on_another_monitor_keeps_the_last_visible_action_frame() {
 #[cfg(unix)]
 #[tokio::test]
 async fn ipc_observation_preserves_monitor_window_and_pointer_geometry() {
-    use deskdive::{
+    use ripcord::{
         config::AppConfig,
         daemon::{DaemonServer, LocalIpcClient, spawn_ipc_server},
         desktop::WindowInfo,
@@ -811,7 +811,7 @@ async fn ipc_observation_preserves_monitor_window_and_pointer_geometry() {
     let dir = tempfile::tempdir().unwrap();
     let server = DaemonServer::new(
         control,
-        Arc::new(deskdive::overlay::FakeOverlay::new()),
+        Arc::new(ripcord::overlay::FakeOverlay::new()),
         dir.path().join("app.toml"),
         &AppConfig::default(),
         JsonlLedger::new(dir.path().join("logs")).unwrap(),
@@ -868,7 +868,7 @@ async fn ipc_observation_preserves_monitor_window_and_pointer_geometry() {
 #[cfg(unix)]
 #[tokio::test]
 async fn guide_can_draw_but_review_rejects_canvas_changes_on_both_transports() {
-    use deskdive::{
+    use ripcord::{
         config::AppConfig,
         daemon::{DaemonServer, LocalIpcClient, spawn_ipc_server},
         mcp::serve_rw_over_ipc,
@@ -946,7 +946,7 @@ async fn guide_can_draw_but_review_rejects_canvas_changes_on_both_transports() {
 
 #[tokio::test]
 async fn headless_overlay_refuses_confirmation_gated_actions_without_entering_reviewing() {
-    use deskdive::{
+    use ripcord::{
         config::AppConfig,
         daemon::{DaemonServer, LocalIpcClient, spawn_ipc_server},
         mcp::serve_rw_over_ipc,
@@ -970,7 +970,7 @@ async fn headless_overlay_refuses_confirmation_gated_actions_without_entering_re
         let endpoint = dir.path().join("run/mcp.sock");
         #[cfg(windows)]
         let endpoint =
-            std::path::PathBuf::from(format!(r"\\.\pipe\deskdive-test-{}", uuid::Uuid::new_v4()));
+            std::path::PathBuf::from(format!(r"\\.\pipe\ripcord-test-{}", uuid::Uuid::new_v4()));
         let task = remote.then(|| spawn_ipc_server(&endpoint, server.clone()).unwrap());
         let request = |rpc: Value| {
             let control = control.clone();
@@ -1021,7 +1021,7 @@ async fn headless_overlay_refuses_confirmation_gated_actions_without_entering_re
 
 #[tokio::test]
 async fn pointer_actions_map_a_point_in_the_observed_monitor_frame() {
-    use deskdive::desktop::{CaptureRequest, DesktopBackend};
+    use ripcord::desktop::{CaptureRequest, DesktopBackend};
     // Issue #106: a primary monitor narrower than the virtual desktop.
     let display = |id: &str, x, width| MonitorInfo {
         id: id.into(),

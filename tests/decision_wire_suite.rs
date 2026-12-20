@@ -3,7 +3,7 @@ pub mod fixture;
 
 use std::{sync::Arc, time::Duration};
 
-use deskdive::{
+use ripcord::{
     config::{AppConfig, EnvFileStore},
     control::{Action, Update},
     desktop::MouseButton,
@@ -120,7 +120,7 @@ async fn opencode_jev_keeps_prefix_and_named_text_without_uploading_frames() {
                 request
                     .headers
                     .to_lowercase()
-                    .contains("authorization: bearer deskdive")
+                    .contains("authorization: bearer ripcord")
             );
             assert_eq!(request.body["model"], model);
             assert!(request.body.get("images").is_none());
@@ -379,9 +379,9 @@ async fn generative_routes_accept_rationales_and_use_their_own_image_and_auth_fo
         );
         let headers = request.headers.to_lowercase();
         let auth = match kind {
-            "anthropic" => "x-api-key: deskdive",
-            "gemini-http" => "x-goog-api-key: deskdive",
-            _ => "authorization: bearer deskdive",
+            "anthropic" => "x-api-key: ripcord",
+            "gemini-http" => "x-goog-api-key: ripcord",
+            _ => "authorization: bearer ripcord",
         };
         assert!(headers.contains(auth));
         let body = &request.body;
@@ -573,8 +573,8 @@ fn generic_decisions_require_a_model_and_visual_routes_reject_text_only_jev() {
     ));
 }
 
-fn condition() -> deskdive::models::ConditionInput {
-    deskdive::models::ConditionInput {
+fn condition() -> ripcord::models::ConditionInput {
+    ripcord::models::ConditionInput {
         frame: observation(1).frame,
         condition: "Is the download complete?".into(),
     }
@@ -582,7 +582,7 @@ fn condition() -> deskdive::models::ConditionInput {
 
 #[tokio::test]
 async fn semantic_conditions_use_visual_predicates_or_report_uncertainty() {
-    use deskdive::models::{ConditionVerdict as V, Decider, LocalDecider};
+    use ripcord::models::{ConditionVerdict as V, Decider, LocalDecider};
     assert!(matches!(
         LocalDecider::default()
             .assess_condition(ctx(), condition())
@@ -652,7 +652,7 @@ async fn semantic_conditions_use_visual_predicates_or_report_uncertainty() {
 
 #[tokio::test]
 async fn generative_conditions_send_one_frame_in_each_native_format() {
-    use deskdive::models::ConditionVerdict;
+    use ripcord::models::ConditionVerdict;
     let text = r#"{"verdict":"no_match","reason":"Still downloading"}"#;
     for (kind, reply) in [
         (
@@ -692,7 +692,7 @@ async fn generative_conditions_send_one_frame_in_each_native_format() {
 
 #[tokio::test]
 async fn standard_shortcuts_need_valid_movement_or_positive_editable_focus() {
-    use deskdive::{control::ExecutionMode, desktop::NormPoint};
+    use ripcord::{control::ExecutionMode, desktop::NormPoint};
     let (url, requests) = fixture::http(vec![json!({"verdict":"review"}); 3]).await;
     let d = routes(&url, "kind='openai-compat'\nmodel='local'", "", None)
         .unwrap()
@@ -742,7 +742,7 @@ async fn standard_shortcuts_need_valid_movement_or_positive_editable_focus() {
             RiskEscalation::Review
         );
     }
-    let strict = deskdive::models::Ctx {
+    let strict = ripcord::models::Ctx {
         execution_mode: ExecutionMode::StepConfirm,
         ..ctx()
     };
@@ -755,7 +755,7 @@ async fn standard_shortcuts_need_valid_movement_or_positive_editable_focus() {
 
 #[tokio::test]
 async fn standard_text_admission_skips_a_stalled_check_only_with_fresh_editable_focus() {
-    use deskdive::{
+    use ripcord::{
         control::{Envelope, ResultMsg, SessionState, start_control},
         desktop::{FakeDesktop, Primitive, WindowInfo},
         overlay::FakeOverlay,
@@ -846,6 +846,6 @@ async fn stalled_secondary_check_returns_review_and_stalled_condition_is_uncerta
     .unwrap();
     assert!(matches!(
         verdict,
-        Ok(deskdive::models::ConditionVerdict::Uncertain { .. })
+        Ok(ripcord::models::ConditionVerdict::Uncertain { .. })
     ));
 }

@@ -2,7 +2,7 @@
 //! Only grounding rows are meaningful here. Native capture has its own CLI benchmark.
 use std::{env, fs, path::PathBuf};
 
-use deskdive::{
+use ripcord::{
     bench::{self, BenchOptions, GroundingCase},
     desktop::{FakeDesktop, MonitorInfo, NormPoint, Rect},
     models::routing::{ProfileConfig, RoutingConfig, build_models},
@@ -31,14 +31,14 @@ fn targets() -> Vec<GroundingCase> {
 }
 
 #[tokio::test]
-#[ignore = "requires DESKDIVE_GROUNDER_MODEL and a running vision server"]
+#[ignore = "requires RIPCORD_GROUNDER_MODEL and a running vision server"]
 async fn grounder_ui_round_trip() {
-    let model = env::var("DESKDIVE_GROUNDER_MODEL").expect("set DESKDIVE_GROUNDER_MODEL");
+    let model = env::var("RIPCORD_GROUNDER_MODEL").expect("set RIPCORD_GROUNDER_MODEL");
     let endpoint =
-        env::var("DESKDIVE_GROUNDER_URL").unwrap_or_else(|_| "http://127.0.0.1:8001/v1".into());
+        env::var("RIPCORD_GROUNDER_URL").unwrap_or_else(|_| "http://127.0.0.1:8001/v1".into());
     let temp = tempfile::tempdir().unwrap();
     let root =
-        env::var_os("DESKDIVE_GROUNDER_OUT").map_or_else(|| temp.path().to_owned(), PathBuf::from);
+        env::var_os("RIPCORD_GROUNDER_OUT").map_or_else(|| temp.path().to_owned(), PathBuf::from);
     let mut config = RoutingConfig::default();
     config.routing.motor = "vision".into();
     config.profiles.insert(

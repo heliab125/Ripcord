@@ -3,63 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DeskDive v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획 | DeskDive</title>
-  <meta name="description" content="DeskDive v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
-  <link rel="canonical" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ko/">
-  <link rel="alternate" hreflang="en" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/">
-  <link rel="alternate" hreflang="zh-CN" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/zh-cn/">
-  <link rel="alternate" hreflang="ja" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ja/">
-  <link rel="alternate" hreflang="ko" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ko/">
-  <link rel="alternate" hreflang="es" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/es/">
-  <link rel="alternate" hreflang="pt-BR" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/pt-br/">
-  <link rel="alternate" hreflang="ru" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ru/">
-  <link rel="alternate" hreflang="x-default" href="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/">
-  <link rel="alternate" type="text/plain" href="https://lymvista.github.io/DeskDive/llms-full.txt" title="DeskDive Full LLM Context">
+  <title>Ripcord v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획 | Ripcord</title>
+  <meta name="description" content="Ripcord v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
+  <link rel="canonical" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ko/">
+  <link rel="alternate" hreflang="en" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/">
+  <link rel="alternate" hreflang="zh-CN" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/zh-cn/">
+  <link rel="alternate" hreflang="ja" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ja/">
+  <link rel="alternate" hreflang="ko" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ko/">
+  <link rel="alternate" hreflang="es" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/es/">
+  <link rel="alternate" hreflang="pt-BR" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/pt-br/">
+  <link rel="alternate" hreflang="ru" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/">
+  <link rel="alternate" type="text/plain" href="https://heliab125.github.io/Ripcord/llms-full.txt" title="Ripcord Full LLM Context">
   <link rel="stylesheet" href="../../../styles.css">
 
-  <meta property="og:title" content="DeskDive v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획">
-  <meta property="og:description" content="DeskDive v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
+  <meta property="og:title" content="Ripcord v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획">
+  <meta property="og:description" content="Ripcord v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
   <meta property="og:type" content="article">
-  <meta property="og:url" content="https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ko/">
-  <meta property="og:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta property="og:url" content="https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ko/">
+  <meta property="og:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="DeskDive v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획">
-  <meta name="twitter:description" content="DeskDive v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
-  <meta name="twitter:image" content="https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png">
+  <meta name="twitter:title" content="Ripcord v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획">
+  <meta name="twitter:description" content="Ripcord v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획.">
+  <meta name="twitter:image" content="https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png">
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "DeskDive v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획",
+    "headline": "Ripcord v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획",
     "inLanguage": "ko",
     "datePublished": "2026-12-19",
     "dateModified": "2026-12-19",
-    "mainEntityOfPage": "https://lymvista.github.io/DeskDive/notes/v0-4-architecture/ko/",
-    "image": "https://lymvista.github.io/DeskDive/assets/deskdive-social-preview.png",
+    "mainEntityOfPage": "https://heliab125.github.io/Ripcord/notes/v0-4-architecture/ko/",
+    "image": "https://heliab125.github.io/Ripcord/assets/ripcord-social-preview.png",
     "author": {
       "@type": "Person",
-      "name": "lymvista"
+      "name": "heliab125"
     },
-    "description": "DeskDive v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획."
+    "description": "Ripcord v0.4.0의 4개 플랫폼 분리와 5역할 추론 라우터, v0.3 마이그레이션, 실측 결과와 현재 한계, 향후 계획."
   }
   </script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand-link" href="../../../" aria-label="DeskDive Home">
-        <img class="brand-logo" src="../../../assets/deskdive-logo-light.png" alt="DeskDive logo" width="228" height="60">
+      <a class="brand-link" href="../../../" aria-label="Ripcord Home">
+        <img class="brand-logo" src="../../../assets/ripcord-logo-light.png" alt="Ripcord logo" width="228" height="60">
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="../../../">개요</a>
         <a href="../../">노트</a>
         <a href="../../../openai-skydive-alternative/">vs OpenAI Skydive</a>
         <a href="../../../skydive-cost-math/">비용 분석</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
       </nav>
     </div>
   </header>
@@ -67,8 +67,8 @@
   <main class="container">
     <article class="article-shell">
       <header class="article-header">
-        <p class="article-meta">2026-12-19 · lymvista</p>
-        <h1>DeskDive v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획</h1>
+        <p class="article-meta">2026-12-19 · heliab125</p>
+        <h1>Ripcord v0.4.0 아키텍처 변경, 업그레이드 및 향후 계획</h1>
         <nav class="lang-switcher" aria-label="Note language">
           <a class="lang-link" href="../">English</a>
           <a class="lang-link" href="../zh-cn/">简体中文</a>
@@ -92,7 +92,7 @@
 
         <h2>시스템 구성과 모듈 경계</h2>
         <figure style="margin: 24px 0 28px;">
-  <svg viewBox="0 0 880 436" width="100%" role="img" aria-label="DeskDive v0.4.0 4계층 구조: 진입점, 데몬 및 안전 게이트, 5역할 라우터, 4개 OS 백엔드." xmlns="http://www.w3.org/2000/svg" style="background:#FAF8F5;border:1px solid #E6E2DA;border-radius:14px;display:block;">
+  <svg viewBox="0 0 880 436" width="100%" role="img" aria-label="Ripcord v0.4.0 4계층 구조: 진입점, 데몬 및 안전 게이트, 5역할 라우터, 4개 OS 백엔드." xmlns="http://www.w3.org/2000/svg" style="background:#FAF8F5;border:1px solid #E6E2DA;border-radius:14px;display:block;">
     <defs>
       <style>
         .lbl { font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif; font-weight: 700; fill: #111214; }
@@ -194,10 +194,10 @@
       <text x="498" y="40" class="cs">Win32 · layered HUD</text>
     </g>
   </svg>
-  <figcaption style="font-size:0.88rem;color:#555555;margin-top:8px;">DeskDive v0.4.0 4계층 구조: 진입점, 데몬 및 안전 게이트, 5역할 라우터, 4개 OS 백엔드.</figcaption>
+  <figcaption style="font-size:0.88rem;color:#555555;margin-top:8px;">Ripcord v0.4.0 4계층 구조: 진입점, 데몬 및 안전 게이트, 5역할 라우터, 4개 OS 백엔드.</figcaption>
 </figure>
         <ul>
-          <li><strong>진입점 계층</strong>: <code>deskdive ui</code>(3단계 마법사와 4개 화면), 18개 <code>--json</code> CLI, <code>deskdive connect</code>(Claude Code / Codex / OpenCode / Cursor), 로컬 ACP 연동, 네이티브 HUD/트레이가 같은 IPC 경로를 사용합니다.</li>
+          <li><strong>진입점 계층</strong>: <code>ripcord ui</code>(3단계 마법사와 4개 화면), 18개 <code>--json</code> CLI, <code>ripcord connect</code>(Claude Code / Codex / OpenCode / Cursor), 로컬 ACP 연동, 네이티브 HUD/트레이가 같은 IPC 경로를 사용합니다.</li>
           <li><strong>상주 데몬과 안전 게이트</strong>: <code>runtime.lock</code> 단일 작성자 제어, <code>0700</code> Unix 소켓(<code>SUN_LEN</code> 초과 시 폴백) 및 현재 SID 제한 Windows Named Pipe. 물리 입력 일시 정지, 실행 모드, <code>Calm</code> 300 ms 가드는 모델과 MCP 외부에 있습니다.</li>
           <li><strong>5역할 추론 라우터</strong>: <code>version = 1</code> 설정에서 <code>Speech</code> / <code>Brain</code> / <code>Decide</code> / <code>Motor</code> / <code>Verify</code>를 해석합니다. <code>Brain</code>만 필수이며 기본 <code>direct</code> / <code>os</code>는 CUDA가 필요 없습니다.</li>
           <li><strong>4개 OS 백엔드</strong>: X11, Wayland, macOS, Windows가 동일 계약을 구현하고 미지원 안전 속성은 오류로 반환합니다.</li>
@@ -205,8 +205,8 @@
 
         <h2>v0.3 업그레이드</h2>
         <ul>
-          <li>기존 <code>v0.3</code> 설정(<code>[profiles.*]</code>)은 자동으로 로드됩니다. <code>deskdive config migrate</code>로 차이를 확인하고 <code>--apply</code>로 백업 후 변환할 수 있습니다.</li>
-          <li><code>deskdive run</code>, <code>deskdive mcp</code>(6개 도구), <code>deskdive doctor</code>는 호환됩니다. 새 기능은 선택 사항입니다.</li>
+          <li>기존 <code>v0.3</code> 설정(<code>[profiles.*]</code>)은 자동으로 로드됩니다. <code>ripcord config migrate</code>로 차이를 확인하고 <code>--apply</code>로 백업 후 변환할 수 있습니다.</li>
+          <li><code>ripcord run</code>, <code>ripcord mcp</code>(6개 도구), <code>ripcord doctor</code>는 호환됩니다. 새 기능은 선택 사항입니다.</li>
           <li><code>openai-compat</code>, <code>openai-responses</code>, <code>anthropic</code>, <code>gemini-http</code>, <code>ollama</code>, <code>openai-transcribe</code>, <code>cerebras</code>는 <code>model</code>을 명시해야 합니다.</li>
         </ul>
 
@@ -223,7 +223,7 @@
         <h2>향후 계획</h2>
         <ol>
           <li><strong>오픈 PR 접수 및 정기 <code>v0.4.x</code> 릴리스</strong>: 동결을 해제하고 대기 중 및 신규 PR을 더 빠르게 병합합니다.</li>
-          <li><strong>4개 플랫폼 미확인 케이스 보완</strong>: 소수 테스트 장비로 덮기 어려운 환경 차이는 <code>deskdive doctor --json</code> 출력과 함께 Issue/PR로 제보해 주세요.</li>
+          <li><strong>4개 플랫폼 미확인 케이스 보완</strong>: 소수 테스트 장비로 덮기 어려운 환경 차이는 <code>ripcord doctor --json</code> 출력과 함께 Issue/PR로 제보해 주세요.</li>
           <li><strong>전이중(Full-duplex) 추론 엔진 단계적 대응</strong>: 실시간 교환 계층을 연속 음성/시각/동작 루프로 확장합니다.</li>
           <li><strong>장기 기억 저하 완화</strong>: 긴 멀티스텝 작업에서 문맥 유실과 반복 동작을 줄입니다.</li>
           <li><strong>체화 AI 테스트와 고동시성 검증</strong>: 데스크톱 제어와 체화 AI 시나리오의 고동시성 벤치마크를 넓힙니다.</li>
@@ -231,7 +231,7 @@
 
         <section class="discussion-box" aria-labelledby="discussion-heading">
           <h2 id="discussion-heading">토론</h2>
-          <p>자세한 안내는 <a href="https://github.com/lymvista/DeskDive/discussions">GitHub Discussions</a>에서 확인할 수 있습니다.</p>
+          <p>자세한 안내는 <a href="https://github.com/heliab125/Ripcord/discussions">GitHub Discussions</a>에서 확인할 수 있습니다.</p>
         </section>
 
         <section class="thanks-note" aria-labelledby="thanks-heading">
@@ -245,14 +245,14 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>DeskDive v0.4.0 · MIT OR Apache-2.0</span>
+      <span>Ripcord v0.4.0 · MIT OR Apache-2.0</span>
       <div class="footer-links">
         <a href="../../../">개요</a>
         <a href="../../">노트</a>
         <a href="../../../llms.txt">llms.txt</a>
         <a href="../../../llms-full.txt">llms-full.txt</a>
         <a href="../../../sitemap.xml">sitemap.xml</a>
-        <a href="https://github.com/lymvista/DeskDive">GitHub</a>
+        <a href="https://github.com/heliab125/Ripcord">GitHub</a>
       </div>
     </div>
   </footer>

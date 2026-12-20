@@ -270,8 +270,8 @@ mod tests {
         };
 
         let pid = std::process::id();
-        let own_title = format!("DeskDiveFocusEnumTest-{pid}");
-        let pill_title = format!("DeskDiveFocusPillTest-{pid}");
+        let own_title = format!("RipcordFocusEnumTest-{pid}");
+        let pill_title = format!("RipcordFocusPillTest-{pid}");
         let own = create_window(&own_title);
         let pill = create_window(&pill_title);
         unsafe {

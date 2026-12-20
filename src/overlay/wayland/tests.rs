@@ -31,7 +31,7 @@ fn missing_layer_shell_reports_the_compositor_limitation() {
 
 #[test]
 fn display_only_hud_sleeps_until_woken() -> ResultOf<()> {
-    if std::env::var_os("DESKDIVE_TEST_WAYLAND").is_none() {
+    if std::env::var_os("RIPCORD_TEST_WAYLAND").is_none() {
         return Ok(());
     }
     assert_eq!(has_layer_shell(), Some(true));
@@ -58,7 +58,7 @@ fn display_only_hud_sleeps_until_woken() -> ResultOf<()> {
 
 #[test]
 fn retained_canvas_survives_scale_only_redraw() -> ResultOf<()> {
-    if std::env::var_os("DESKDIVE_TEST_SWAY").is_none() {
+    if std::env::var_os("RIPCORD_TEST_SWAY").is_none() {
         return Ok(());
     }
     fn scale(value: &str) {
@@ -117,7 +117,7 @@ fn retained_canvas_survives_scale_only_redraw() -> ResultOf<()> {
 /// independent client so the test checks the final placement and channel order.
 #[test]
 fn fractional_output_maps_hides_and_restores_both_surfaces() -> ResultOf<()> {
-    if std::env::var_os("DESKDIVE_TEST_WLR").is_none() {
+    if std::env::var_os("RIPCORD_TEST_WLR").is_none() {
         return Ok(());
     }
     let screenshot = || {

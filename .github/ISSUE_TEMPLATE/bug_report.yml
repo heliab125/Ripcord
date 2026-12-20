@@ -1,17 +1,17 @@
 name: Bug Report
-description: Report a crash, capture/audio issue, or model protocol failure in DeskDive
+description: Report a crash, capture/audio issue, or model protocol failure in Ripcord
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Please sanitize any API keys, private screen text, usernames, or local paths before submitting. For installation or routing setup help, please use [Discussions](https://github.com/lymvista/DeskDive/discussions).
+        Please sanitize any API keys, private screen text, usernames, or local paths before submitting. For installation or routing setup help, please use [Discussions](https://github.com/heliab125/Ripcord/discussions).
   - type: input
     id: version
     attributes:
-      label: DeskDive version
-      description: Output of `deskdive --version` or release tag (e.g. `v0.4.1`)
+      label: Ripcord version
+      description: Output of `ripcord --version` or release tag (e.g. `v0.4.1`)
       placeholder: "0.4.1"
     validations:
       required: true
@@ -43,8 +43,8 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: Sanitized `deskdive doctor --json` output
-      description: Run `deskdive doctor --json` and remove any private hostnames or paths if present.
+      label: Sanitized `ripcord doctor --json` output
+      description: Run `ripcord doctor --json` and remove any private hostnames or paths if present.
       render: json
   - type: checkboxes
     id: confirm

@@ -5,7 +5,7 @@ pub mod support;
 use std::{sync::Arc, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use deskdive::{
+use ripcord::{
     control::{
         Action, ControlHandle, ResultMsg, SessionEvent, SessionState, Update, start_control,
     },
@@ -322,7 +322,7 @@ async fn live_only_counts_consecutive_bad_calls_and_stops_before_the_third_corre
 
 #[tokio::test]
 async fn spending_limit_blocks_gemini_text_audio_and_encoded_video() {
-    use deskdive::desktop::DesktopBackend;
+    use ripcord::desktop::DesktopBackend;
     let frame = support::Harness::default()
         .observe(Default::default())
         .await
@@ -336,7 +336,7 @@ async fn spending_limit_blocks_gemini_text_audio_and_encoded_video() {
         },
     ] {
         let mut ctx = live_context("budget");
-        ctx.budget = Some(deskdive::models::BudgetGuard::new(|| true));
+        ctx.budget = Some(ripcord::models::BudgetGuard::new(|| true));
         let (mut live, _listener) = Live::open_with_context(ctx).await;
         live.input.unbounded_send(input).unwrap();
         let packet = timeout(Duration::from_secs(3), live.socket.next())
@@ -357,7 +357,7 @@ async fn spending_limit_stops_gemini_results_and_schema_feedback() {
         let spent = Arc::new(AtomicBool::new(false));
         let meter = spent.clone();
         let mut ctx = live_context("budget");
-        ctx.budget = Some(deskdive::models::BudgetGuard::new(move || {
+        ctx.budget = Some(ripcord::models::BudgetGuard::new(move || {
             meter.load(Ordering::SeqCst)
         }));
         let (mut live, _listener) = Live::open_with_context(ctx).await;
@@ -1011,7 +1011,7 @@ async fn click_confirm(
     io: &support::Harness,
     control: &ControlHandle,
     id: u64,
-) -> Result<ResultMsg, Arc<deskdive::control::ControlError>> {
+) -> Result<ResultMsg, Arc<ripcord::control::ControlError>> {
     let mut outcomes = control.review_outcomes();
     io.confirm(id);
     let (attempt, result) = tokio::time::timeout(Duration::from_secs(3), outcomes.recv())
@@ -1028,7 +1028,7 @@ async fn guide_restricts_live_tools_and_accounts_for_terminal_usage() {
     let (_input, rx) = unbounded();
     let ctx = Ctx {
         budget: None,
-        execution_mode: deskdive::control::ExecutionMode::Guide,
+        execution_mode: ripcord::control::ExecutionMode::Guide,
         command_origin: None,
         memory: Default::default(),
         session_id: "guide".into(),
@@ -1084,7 +1084,7 @@ async fn guide_restricts_live_tools_and_accounts_for_terminal_usage() {
 async fn live_compaction_offers_rotation_with_only_the_retained_history() {
     use brain::history::EpochRotationReason;
     let mut ctx = live_context("compaction");
-    ctx.execution_mode = deskdive::control::ExecutionMode::Guide;
+    ctx.execution_mode = ripcord::control::ExecutionMode::Guide;
     let (mut live, listener) = Live::open_with_context(ctx).await;
     assert!(matches!(
         live.events.next().await,
@@ -1133,7 +1133,7 @@ async fn live_compaction_offers_rotation_with_only_the_retained_history() {
 #[tokio::test]
 async fn withdrawing_one_sibling_discards_the_whole_staged_turn_before_rotation() {
     let mut ctx = live_context("withdrawal");
-    ctx.execution_mode = deskdive::control::ExecutionMode::Guide;
+    ctx.execution_mode = ripcord::control::ExecutionMode::Guide;
     let (mut live, listener) = Live::open_with_context(ctx).await;
     assert!(matches!(
         live.events.next().await,
@@ -1219,7 +1219,7 @@ async fn withdrawing_one_sibling_discards_the_whole_staged_turn_before_rotation(
 
 #[tokio::test]
 async fn live_commits_frame_then_drains_before_replacing_the_prefix() {
-    use deskdive::{
+    use ripcord::{
         config::EpochSnapshot,
         control::ExecutionMode,
         frame::FrameDelivery,
@@ -1233,7 +1233,7 @@ async fn live_commits_frame_then_drains_before_replacing_the_prefix() {
     // The first upload exhausts the budget. Flush and rotation must still work.
     let meter = brain.clone();
     let ctx = Ctx {
-        budget: Some(deskdive::models::BudgetGuard::new(move || {
+        budget: Some(ripcord::models::BudgetGuard::new(move || {
             meter.usage().images_sent > 0
         })),
         execution_mode: ExecutionMode::Guide,
@@ -1272,7 +1272,7 @@ async fn live_commits_frame_then_drains_before_replacing_the_prefix() {
         image::Rgba(seed.to_le_bytes())
     });
     tx.unbounded_send(BrainInput::Observation {
-        observation: deskdive::desktop::Observation {
+        observation: ripcord::desktop::Observation {
             observation_id: 11,
             captured_at: Instant::now(),
             bounds: Rect {
@@ -1368,7 +1368,7 @@ async fn live_commits_frame_then_drains_before_replacing_the_prefix() {
 }
 
 async fn routed_live() -> (TcpListener, Arc<support::Harness>, ControlHandle) {
-    use deskdive::models::routing::{RoutingConfig, build_models};
+    use ripcord::models::routing::{RoutingConfig, build_models};
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let routes = RoutingConfig::from_toml_str(&format!(
         r#"
@@ -1401,7 +1401,7 @@ async fn routed_live() -> (TcpListener, Arc<support::Harness>, ControlHandle) {
 
 #[tokio::test]
 async fn gemini_prefix_keeps_fixed_instructions_stable_across_direct_and_routed_rotations() {
-    use deskdive::models::routing::{RoutingConfig, build_models};
+    use ripcord::models::routing::{RoutingConfig, build_models};
     for (routed, enabled) in [(false, true), (true, true), (true, false)] {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let routes = RoutingConfig::from_toml_str(&format!(
@@ -1432,7 +1432,7 @@ async fn gemini_prefix_keeps_fixed_instructions_stable_across_direct_and_routed_
             .unwrap()
         };
         let mut ctx = live_context("prefix");
-        ctx.execution_mode = deskdive::control::ExecutionMode::Guide;
+        ctx.execution_mode = ripcord::control::ExecutionMode::Guide;
         let (input, rx) = unbounded();
         let mut events = brain.open(ctx, rx.boxed());
         let ((mut old, first), event) = tokio::join!(live_setup(&listener), events.next());
@@ -1694,7 +1694,7 @@ async fn ordinary_utterances_share_one_socket_then_rotate_while_listening() {
 #[tokio::test]
 async fn initial_memory_snapshot_is_not_read_again_on_reopen() {
     // Run with a private HOME without changing any parallel test's environment.
-    const CHILD: &str = "DESKDIVE_TEST_REALTIME_HOME";
+    const CHILD: &str = "RIPCORD_TEST_REALTIME_HOME";
     let Some(home) = std::env::var_os(CHILD) else {
         let dir = tempfile::tempdir().unwrap();
         let status = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1712,10 +1712,10 @@ async fn initial_memory_snapshot_is_not_read_again_on_reopen() {
         assert!(status.success());
         return;
     };
-    let root = std::path::PathBuf::from(home).join(".config/deskdive");
+    let root = std::path::PathBuf::from(home).join(".config/ripcord");
     let mut ctx = live_context("cached");
     ctx.memory.enabled = true;
-    let store = deskdive::config::MemoryStore::new(&root, &ctx.memory.profile).unwrap();
+    let store = ripcord::config::MemoryStore::new(&root, &ctx.memory.profile).unwrap();
     store
         .replace(store.load().unwrap().revision, "pinned preference")
         .unwrap();
@@ -1723,7 +1723,7 @@ async fn initial_memory_snapshot_is_not_read_again_on_reopen() {
     for generation in 1..=3 {
         ctx.generation_id = generation;
         if generation == 3 {
-            ctx.execution_mode = deskdive::control::ExecutionMode::Guide;
+            ctx.execution_mode = ripcord::control::ExecutionMode::Guide;
         }
         let mut events = brain.open(ctx.clone(), futures::stream::pending().boxed());
         let ((mut ws, setup), event) = tokio::join!(live_setup(&listener), events.next());

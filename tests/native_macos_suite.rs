@@ -1,4 +1,4 @@
-use deskdive::desktop::Rect;
+use ripcord::desktop::Rect;
 #[path = "../src/overlay/macos/viewport.rs"]
 mod viewport;
 use viewport::clamp_viewport;
@@ -179,12 +179,12 @@ fn damage_across_displays_maps_both_source_and_destination() {
 mod tray_macos;
 
 #[cfg(not(target_os = "macos"))]
-use deskdive::overlay;
+use ripcord::overlay;
 
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn status_item_keeps_distinct_recording_tags_when_the_menu_refreshes() {
-    use deskdive::{
+    use ripcord::{
         i18n::{I18nCatalog, Locale, MsgKey},
         recording::RecordingState,
     };
