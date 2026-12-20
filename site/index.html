@@ -190,7 +190,7 @@
           <img id="inline-preview-gif" src="assets/ripcord-demo.gif" alt="Ripcord live X11 capture driving Google Chrome and Excalidraw with click-through HUD exclusion, Confirm gate, and instant stop" width="1280" height="720">
         </div>
         <div class="beat-actions">
-          <button class="btn-action btn-vermilion" type="button" data-open-install="windows">Download v0.4.1</button>
+          <button class="btn-action btn-vermilion" type="button" data-open-install="windows">Download v0.4.1-ripcord.1</button>
           <a class="btn-action btn-outline-light" href="notes/v0-4-architecture/">Read v0.4.0 Notes</a>
         </div>
       </article>
@@ -249,7 +249,7 @@
             <pre id="cmd-win">irm https://raw.githubusercontent.com/heliab125/Ripcord/main/scripts/install.ps1 | iex</pre>
             <button class="copy-chip" type="button" data-copy-target="cmd-win">Copy</button>
           </div>
-          <p class="panel-note">Direct archive: <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-x86_64-pc-windows-msvc.zip">ripcord-x86_64-pc-windows-msvc.zip</a> and <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/SHA256SUMS">SHA256SUMS</a>. Binaries are unsigned at this stage: click More info then Run anyway if SmartScreen prompts.</p>
+          <p class="panel-note">Direct archive: <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-x86_64-pc-windows-gnu.zip">ripcord-x86_64-pc-windows-gnu.zip</a> and <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/SHA256SUMS">SHA256SUMS</a>. Binaries are unsigned at this stage: click More info then Run anyway if SmartScreen prompts.</p>
         </div>
 
         <div class="os-panel" data-os-panel="macos" hidden>
@@ -257,7 +257,7 @@
             <pre id="cmd-mac">curl -fsSL https://raw.githubusercontent.com/heliab125/Ripcord/main/scripts/install.sh | sh</pre>
             <button class="copy-chip" type="button" data-copy-target="cmd-mac">Copy</button>
           </div>
-          <p class="panel-note">Direct downloads: <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-aarch64-apple-darwin.tar.gz">Apple Silicon</a>, <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-x86_64-apple-darwin.tar.gz">Intel x86_64</a>, <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/SHA256SUMS">SHA256SUMS</a>. Clear quarantine with <code>xattr -d com.apple.quarantine</code> and review the <a href="https://github.com/heliab125/Ripcord/blob/main/docs/macos.md">macOS permissions guide</a>.</p>
+          <p class="panel-note">Prebuilt macOS archives are not published yet in this fork. Use the install command above (or the Cargo Source tab); it builds from source with Rust 1.89+. See <a href="https://github.com/heliab125/Ripcord/blob/main/docs/macos.md">docs/macos.md</a>.</p>
         </div>
 
         <div class="os-panel" data-os-panel="linux" hidden>
@@ -265,7 +265,7 @@
             <pre id="cmd-lin">curl -fsSL https://raw.githubusercontent.com/heliab125/Ripcord/main/scripts/install.sh | sh</pre>
             <button class="copy-chip" type="button" data-copy-target="cmd-lin">Copy</button>
           </div>
-          <p class="panel-note">Direct downloads: <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-x86_64-unknown-linux-gnu.tar.gz">Linux x86_64</a>, <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/ripcord-aarch64-unknown-linux-gnu.tar.gz">Linux ARM64</a>, <a href="https://github.com/heliab125/Ripcord/releases/download/v0.4.1-ripcord.1/SHA256SUMS">SHA256SUMS</a>. Release archives include --features wayland; see the <a href="https://github.com/heliab125/Ripcord/blob/main/docs/wayland.md">Wayland guide</a>.</p>
+          <p class="panel-note">Prebuilt Linux archives are not published yet in this fork. Use the install command above (or the Cargo Source tab); it builds from source with Rust 1.89+ (add <code>--features wayland</code> if needed). See <a href="https://github.com/heliab125/Ripcord/blob/main/docs/wayland.md">docs/wayland.md</a>.</p>
         </div>
 
         <div class="os-panel" data-os-panel="mcp" hidden>
