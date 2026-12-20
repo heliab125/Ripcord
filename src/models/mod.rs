@@ -15,6 +15,7 @@ pub mod aggregate;
 pub mod brain;
 pub mod catalog;
 pub mod decider;
+pub mod discover;
 pub mod exchange;
 pub mod motor;
 pub mod routing;
@@ -32,6 +33,7 @@ pub use decider::{
     AddressabilityVerdict, ConditionInput, ConditionVerdict, Decider, LocalDecider, NoopDecider,
     RerankInput, RerankVerdict, RiskEscalation, RiskInput, VerifyFramesInput,
 };
+pub use discover::{ModelInfo, discover_models};
 
 pub type Input<T> = BoxStream<'static, T>;
 pub type Output<T> = BoxStream<'static, Result<T, ModelError>>;

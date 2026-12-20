@@ -46,8 +46,8 @@ In `v0.3`, a single interactive loop mixed display calls, model turns, overlays,
 
 `v0.4.0` separates responsibilities into explicit contracts:
 
-1. **Entry points (`src/cli/`, `src/tui/`, `src/mcp.rs`, `src/connect/`, `src/overlay/`, `src/tray/`)**
-   All user-facing surfaces talk to the same daemon IPC or direct control interfaces. The TUI never duplicates safety logic, and `ripcord connect` edits only Ripcord's own MCP entry inside supported host configurations.
+1. **Entry points (`src/cli/`, `src/tui/`, `src/mcp.rs`, `src/mcp_http.rs`, `src/connect/`, `src/overlay/`, `src/tray/`, `crates/ripcord-app/`)**
+   All user-facing surfaces talk to the same daemon IPC or direct control interfaces. The TUI and the egui desktop app (`ripcord-app`) never duplicate safety logic, and `ripcord connect` edits only Ripcord's own MCP entry inside supported host configurations. `ripcord-app` edits config/credentials in-process through the `ripcord` library and keeps session control on the closed daemon IPC.
 2. **Resident daemon and local IPC (`src/daemon/`, `src/host/`)**
    A single background process owns active desktop sessions under an exclusive lock (`DesktopClaim`). Local IPC runs over a `0700` Unix domain socket (falling back cleanly to `$XDG_RUNTIME_DIR` or `/tmp/ripcord-<uid>-<hash>` when `$HOME` exceeds `SUN_LEN`) or a current-SID-restricted Windows Named Pipe. Local ACP agent jobs (`src/daemon/acp.rs`, `src/daemon/uplink.rs`) run through this same layer so permission prompts reach the native desktop card.
 3. **Single-writer control and safety gate (`src/control/`)**
@@ -72,6 +72,8 @@ In `v0.3`, a single interactive loop mixed display calls, model turns, overlays,
 | Fix Windows capture, input, DPI, HUD, or tray | `src/desktop/win32/`, `src/overlay/win32.rs`, `src/tray/win32.rs` |
 | Adjust safety gate, takeover, or pacing rules | `src/control/owner.rs`, `src/control/gate.rs`, `src/control/motion.rs` |
 | Add a CLI subcommand or TUI view | `src/cli/`, `src/tui/` |
+| Change the desktop GUI | `crates/ripcord-app/src/{app,pages,backend}.rs` |
+| Discover models from a provider endpoint | `src/models/discover.rs` |
 | Add or adjust a coding agent host in `connect` | `src/connect/mod.rs` |
 | Update 6-locale UI copy | `src/i18n/catalog.rs` |
 

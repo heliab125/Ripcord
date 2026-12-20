@@ -2,7 +2,7 @@
 
 **Objetivo:** projetar um aplicativo desktop de interface completa para o Ripcord — configuração de provedores e modelos, credenciais, permissões, gatilhos de voz, HUD, execução, memória, integrações e diagnóstico — mantendo **100% do núcleo e da nova UI em Rust** e aproveitando os contratos existentes do Ripcord (`ripcord.toml`, daemon IPC, `config::persist`, CLI `--json`, MCP).
 
-> **Status:** documento de arquitetura/produto (não implementado ainda). Nesta etapa só houve análise e documentação. O código Rust existente não foi alterado.
+> **Status (20/12/2026):** F0–F3 implementados como MVP em `crates/ripcord-app/` (eframe/egui 0.33, binário `ripcord-app`): shell com sidebar/barra de status/STOP, Visão geral, Provedores, Modelos & Rotas, Credenciais, Controle, Voz & HUD, Atividade, Memória, Integrações (Codex/Claude/OpenCode/Cursor + ponte Vovy `mcp-http`), Diagnóstico (`ripcord doctor --json`) e editor TOML com validação/backup/migração. Também entraram `ripcord::models::discover_models` (descoberta normalizada de modelos), `persist::save_control_settings` e `persist::save_ui_settings`. **Fora deste MVP:** wizard de onboarding, hotkey global/PTT, Task Pill/Notice Pill, task store/journal, gráficos, diálogos nativos de arquivo (`rfd`), tradução da GUI para os 7 idiomas, single-instance e ferramentas MCP `ripcord_ui_open`/`ripcord_doctor`. O `ripcord-app` usa o binário `ripcord` irmão para daemon/doctor/connect/migração e para iniciar `mcp-http` (compile os dois: `cargo build -p ripcord -p ripcord-app`).
 
 ---
 
@@ -267,6 +267,8 @@ Ripcord/
 
 **Dependências Rust sugeridas (todas Rust puro):** `eframe` + `egui` + `egui_extras` + `egui_plot`; `rfd` (diálogos nativos de arquivo); `zeroize`/`secrecy`; `serde`/`serde_json`/`reqwest`/`tokio`/`toml_edit` (já existentes); `tracing` (já existente). Evitar Electron/Node/WebView no caminho principal.
 
+**Implementação real (MVP, 20/12/2026):** `crates/ripcord-app/src/{main.rs, app.rs, pages.rs, backend.rs}` — `main.rs` lê `--config`/`--page`; `app.rs` concentra estado, shell, formulários, IPC/daemon via workers e diálogos de confirmação; `pages.rs` renderiza as 11 páginas; `backend.rs` resolve o `ripcord` irmão, executa CLI (daemon/doctor/connect/config migrate), faz backup e escrita atômica, roda IPC/descoberta/teste de provedor em threads e gerencia o processo filho da ponte `mcp-http`. Dependências novas: `eframe 0.33` (egui/glow) e `zeroize`; `tempfile` só em testes. `egui_extras`, `egui_plot` e `rfd` não foram necessários no MVP.
+
 ---
 
 ## 6. Segurança e privacidade da UI
@@ -292,12 +294,14 @@ Ripcord/
 
 Critérios de aceite mínimos: (1) nenhuma operação exige editar TOML; (2) TOML gerado é idêntico ao da CLI/TUI para as mesmas operações; (3) segredos nunca aparecem em logs/JSON/respostas; (4) `cargo test --workspace` verde; (5) binário principal `ripcord` mantém tamanho/comportamento.
 
+**Status do roadmap (20/12/2026):** F0, F1, F2 e o núcleo de F3 entregues em `crates/ripcord-app` (formulários validados, gravação via `save_model_edit`/`save_control_settings`/`save_ui_settings`/`save_recording_settings`, credenciais via `EnvFileStore`, testar provedor via `dispatch_provider`, descoberta via `discover_models`, integrações com backup + confirmação, bridge `mcp-http` filho, doctor e TOML com backup). Validação: 1071 testes no crate principal + 8 testes unitários do crate GUI (0 falhas; 6 ignorados no total) + smoke visual/interativo no Windows (Codex conectar/desconectar com backup, salvar credencial no cofre, iniciar/parar daemon via IPC, iniciar ponte e token). F4 (i18n da GUI, a11y, atalho global/PTT, empacotamento/assinatura, Task Pill/Notice Pill e task store) permanece pendente.
+
 ---
 
 ## 8. Testes e validação
 
-- **Testes unitários Rust:** validação de formulários ↔ `AppConfig`, preserve-comments em `save_model_edit`, conversão de erros de provider para mensagens da UI.
-- **Testes de contrato:** funções de configuração/credenciais (roundtrip, comentários preservados, conflito de revisão, validação de modelo/rota); IPC existente sem regressão; `mcp-http` (401/403 → key mode, 200 autenticado, tools/list, tools/call).
-- **Testes de UI (egui):** snapshot de estados das telas com `egui_kittest` (se disponível) ou testes de lógica de view-model separados da renderização.
-- **Testes reais no Windows:** `ripcord doctor --json` na tela de diagnóstico; adicionar provedor Ollama local e OpenAI-compat de teste; trocar modelo; verificar `ripcord.toml` resultante; matar daemon e ver reconexão; testar Stop global.
-- **Sem regressão:** suíte atual de 1054 testes continua passando (`cargo +stable-x86_64-pc-windows-gnu test --locked` neste ambiente, ou toolchain MSVC no CI).
+- **Testes unitários Rust:** validação de formulários ↔ `AppConfig`, preserve-comments em `save_model_edit`, conversão de erros de provider para mensagens da UI. No crate GUI (`crates/ripcord-app`): 8 testes cobrindo aliases de página, `ProviderForm`, `ControlForm`, `UiForm`, resumo de credenciais, timestamps, backup/escrita atômica e carga de config.
+- **Testes de contrato:** funções de configuração/credenciais (roundtrip, comentários preservados, conflito de revisão, validação de modelo/rota); `save_control_settings`/`save_ui_settings`; descoberta de modelos (formas OpenAI/Ollama/Gemini + servidor local mock com Bearer); IPC existente sem regressão; `mcp-http` (401/403 → key mode, 200 autenticado, tools/list, tools/call).
+- **Testes de UI (egui):** smoke visual/interativo no Windows via janela real (11 páginas abertas, Codex conectar/desconectar com backup, salvar credencial, iniciar/parar daemon, iniciar ponte `mcp-http` e gerar token). `egui_kittest` ainda não foi adotado.
+- **Testes reais no Windows:** `ripcord doctor --json` renderizado na tela de diagnóstico; provedor Ollama local + credencial no cofre + daemon real via IPC; falta exercitar provider remoto real e Stop durante sessão ativa.
+- **Sem regressão:** suíte completa do workspace (`cargo +stable-x86_64-pc-windows-gnu test --locked --workspace` neste ambiente, ou toolchain MSVC no CI).

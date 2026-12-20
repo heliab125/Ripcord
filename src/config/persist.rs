@@ -1,6 +1,7 @@
 //! Atomic non-destructive config persistence for runtime settings.
 use super::{
-    AppConfig, ModelEdit, ProviderConfig, RecordingSettings, RoleRoute, credentials, looks_secret,
+    AppConfig, ControlSettings, ModelEdit, ProviderConfig, RecordingSettings, RoleRoute, UiSettings,
+    credentials, looks_secret,
 };
 use crate::daemon::{RuntimeSettings, RuntimeSettingsPatch};
 use std::{fs, io, path::Path};
@@ -383,6 +384,113 @@ pub fn save_recording_settings(path: &Path, settings: &RecordingSettings) -> io:
     Ok(updated)
 }
 
+fn json_to_toml(value: &serde_json::Value) -> Option<Value> {
+    match value {
+        serde_json::Value::Null => None,
+        serde_json::Value::Bool(value) => Some(Value::from(*value)),
+        serde_json::Value::Number(number) => number
+            .as_i64()
+            .map(Value::from)
+            .or_else(|| number.as_f64().map(Value::from)),
+        serde_json::Value::String(text) => Some(Value::from(text.as_str())),
+        serde_json::Value::Array(items) => {
+            let mut array = toml_edit::Array::new();
+            for item in items {
+                array.push(json_to_toml(item)?);
+            }
+            Some(Value::Array(array))
+        }
+        serde_json::Value::Object(fields) => {
+            let mut table = InlineTable::new();
+            for (key, item) in fields {
+                if let Some(item) = json_to_toml(item) {
+                    table.insert(key, item);
+                }
+            }
+            Some(Value::InlineTable(table))
+        }
+    }
+}
+
+fn save_settings_section(
+    path: &Path,
+    section: &str,
+    value: &impl serde::Serialize,
+    validate: impl FnOnce(&mut AppConfig) -> Result<(), super::ModelError>,
+) -> io::Result<AppConfig> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let _guard = credentials::lock(path)?;
+    let source = match fs::read_to_string(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => "version = 1\n[routing]\n".into(),
+        other => other?,
+    };
+    let mut doc = source
+        .parse::<DocumentMut>()
+        .map_err(|_| io::ErrorKind::InvalidData)?;
+    if !super::is_v1(&doc) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Run `ripcord config migrate --preview` before editing legacy configuration",
+        ));
+    }
+    let mut current = AppConfig::from_toml_str(&source)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+    validate(&mut current).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
+    let serialized = serde_json::to_value(value)?;
+    let fields = serialized
+        .as_object()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "settings must be an object"))?;
+    let table = doc
+        .entry(section)
+        .or_insert(Item::Table(Table::new()))
+        .as_table_like_mut()
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let stale: Vec<String> = table
+        .iter()
+        .map(|(key, _)| key.to_owned())
+        .filter(|key| !fields.contains_key(key))
+        .collect();
+    for key in stale {
+        table.remove(&key);
+    }
+    for (key, raw) in fields {
+        let Some(mut next) = json_to_toml(raw) else {
+            table.remove(key);
+            continue;
+        };
+        if let Some(old) = table.get(key).and_then(Item::as_value) {
+            if old.as_str().is_some() && old.as_str() == next.as_str() {
+                continue;
+            }
+            *next.decor_mut() = old.decor().clone();
+        }
+        table.insert(key, Item::Value(next));
+    }
+    let output = doc.to_string();
+    let updated = AppConfig::from_toml_str(&output)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
+    credentials::replace(path, output.as_bytes())?;
+    Ok(updated)
+}
+
+/// Persist the `[control]` section after full configuration validation.
+pub fn save_control_settings(path: &Path, control: &ControlSettings) -> io::Result<AppConfig> {
+    save_settings_section(path, "control", control, |current| {
+        current.control = control.clone();
+        current.validate()
+    })
+}
+
+/// Persist the `[ui]` section after full configuration validation.
+pub fn save_ui_settings(path: &Path, ui: &UiSettings) -> io::Result<AppConfig> {
+    save_settings_section(path, "ui", ui, |current| {
+        current.ui = ui.clone();
+        current.validate()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -567,5 +675,51 @@ mod tests {
         assert!(text.contains("# overlay"));
         assert!(!text.contains("output_dir"));
         assert!(!text.contains("max_disk_mb"));
+    }
+
+    #[test]
+    fn control_and_ui_sections_round_trip_and_validate() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let source = "# top comment\nversion = 1\n[routing]\nbrain = 'disabled'\n[control]\nexecution_mode = 'standard' # keep control\nwake_enabled = false\n[ui]\nhud_style = 'pill'\n";
+        fs::write(&path, source).unwrap();
+
+        let mut control = AppConfig::default().control;
+        control.execution_mode = crate::control::ExecutionMode::Guide;
+        control.wake_enabled = true;
+        control.wake_words = vec!["ei ripcord".into()];
+        control.max_session_micro_usd = Some(250_000);
+        control.model_timeout_secs = Some(45);
+        control.monitor_id = Some("monitor-1".into());
+        control.action_block_enabled = true;
+        let saved = save_control_settings(&path, &control).unwrap();
+        assert_eq!(saved.control, control);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# top comment"));
+        assert!(text.contains("# keep control"));
+        assert!(text.contains("monitor-1"));
+
+        let mut invalid = control.clone();
+        invalid.wake_enabled = true;
+        invalid.wake_words.clear();
+        assert!(save_control_settings(&path, &invalid).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+
+        let mut ui = AppConfig::default().ui;
+        ui.locale = Some("pt-BR".into());
+        ui.hud_style = crate::config::HudStyle::Companion;
+        ui.hud_anchor = crate::config::HudAnchor::BottomRight;
+        ui.hud_scale = Some(1.25);
+        ui.motion_trail = true;
+        let saved = save_ui_settings(&path, &ui).unwrap();
+        assert_eq!(saved.ui, ui);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# top comment"));
+        assert!(text.contains("pt-BR"));
+
+        let mut invalid = ui.clone();
+        invalid.hud_scale = Some(-1.0);
+        assert!(save_ui_settings(&path, &invalid).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }

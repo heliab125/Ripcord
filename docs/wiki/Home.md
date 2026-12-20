@@ -14,7 +14,7 @@ Esta wiki registra a análise **clean-room / somente leitura** feita no aplicati
 | --- | --- |
 | [01 — Como o Skydive funciona](01-Skydive-Como-Funciona.md) | Engenharia reversa ponto a ponto: pilha nativa, host ChatGPT/Codex, integração com a conta/agente, dados, UX e máquina de estados |
 | [02 — Mapa de melhorias do Ripcord](02-Mapa-de-Melhorias.md) | Matriz de lacunas Skydive × Ripcord × Vovy, prioridades P0/P1/P2 e roadmap técnico em Rust |
-| [03 — Aplicativo de interface em Rust](03-App-Interface-Rust.md) | Arquitetura e telas do app de configuração totalmente funcional (provedores, modelos, rotas, credenciais, permissões, HUD, histórico) |
+| [03 — Aplicativo de interface em Rust](03-App-Interface-Rust.md) | Arquitetura, telas e status do app `ripcord-app` (F0–F3 MVP em egui: provedores, modelos/rotas, credenciais, controle, voz/HUD, atividade, memória, integrações, diagnóstico, TOML) |
 | [04 — Integração com Vovy e ChatGPT/Codex](04-Integracao-Vovy-Codex.md) | Como o Ripcord pode ser usado como "mãos" pelo Vovy e pelo agente ChatGPT/Codex da conta do usuário, sem alterar nenhum dos dois aplicativos |
 
 ## Escopo, ética e limites

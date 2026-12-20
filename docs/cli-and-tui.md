@@ -1,6 +1,6 @@
 # CLI, TUI Console, MCP, and Local ACP Guide
 
-Ripcord `v0.4.1` gives you three interchangeable ways to work: an interactive terminal console (`ripcord ui`), 20 scriptable CLI subcommands (all supporting `--json`), and native MCP (stdio and loopback HTTP) / local ACP integrations.
+Ripcord `v0.4.1` gives you interchangeable ways to work: an interactive terminal console (`ripcord ui`), a desktop GUI (`ripcord-app`, Rust/egui), 20 scriptable CLI subcommands (all supporting `--json`), and native MCP (stdio and loopback HTTP) / local ACP integrations.
 
 ## 1. Terminal console (`ripcord ui`)
 
@@ -93,3 +93,13 @@ ripcord mcp-http --port 47825
 - Requires `Authorization: Bearer <token>` on every request. The token is 32 random bytes (64 hex chars) loaded from `--token-file` (default `~/.config/ripcord/mcp-http.token`), created owner-only when missing. Missing/wrong credentials return `401` JSON without `WWW-Authenticate`, so clients such as Vovy use key mode instead of OAuth discovery.
 - `POST /mcp` handles `initialize`, `notifications/initialized` (`202`), `ping`, `tools/list` and `tools/call`; `Mcp-Session-Id` binds per-connection observation state, `DELETE /mcp` drops a session and `GET /mcp` returns `405` (SSE is not offered). `session_stop` bypasses the per-session lock so it can preempt a slow capture or action.
 - `Host` must be the loopback authority and browser `Origin` headers are rejected; request bodies are capped at 16 MiB. Tokens, screenshots and JSON-RPC payloads are never logged by the transport; execution history remains in the daemon telemetry ledger.
+
+## 5. Desktop GUI (`ripcord-app`)
+
+`ripcord-app` is the Rust/egui desktop console in `crates/ripcord-app` (separate binary, built with `cargo build -p ripcord -p ripcord-app`). It does not duplicate session or safety logic:
+
+- **Runtime/daemon:** polls the resident daemon over the existing closed IPC (status, pause/resume/stop/reset, recording start/stop, settings patch). Starting/stopping the daemon uses the sibling `ripcord daemon start` CLI; there is no new IPC operation and no credential/config command over IPC.
+- **Config/credentials (in-process):** provider and route edits use `save_model_edit`; control/UI/recording sections use `save_control_settings`/`save_ui_settings`/`save_recording_settings`; secrets are written directly with `EnvFileStore` from a masked field (never argv/logs/IPC). The raw TOML editor validates with `AppConfig::from_toml_str`, creates backups (`ripcord.toml.bak-…`) and writes atomically; legacy v0.3 can be previewed/migrated with backup.
+- **Pages:** Visão geral, Provedores, Modelos & Rotas, Credenciais, Controle, Voz & HUD, Atividade, Memória, Integrações (Codex/Claude Code/OpenCode/Cursor + Vovy `mcp-http` bridge with URL/token copy and managed child process), Diagnóstico (`ripcord doctor --json`) and Config. TOML.
+- **CLI:** `ripcord-app [--config <ripcord.toml>] [--page overview|providers|models|credentials|control|voice|activity|memory|integrations|doctor|toml]`. The sibling `ripcord` binary is located next to `ripcord-app` (or via `RIPCORD_BIN`/`PATH`) for daemon/doctor/connect/migrate and the `mcp-http` bridge.
+- **Boundaries:** the local `Confirm` gate remains HUD-only; the GUI never approves risky actions. `ripcord-app` and `ripcord` remain separate binaries, so the CLI/MCP binary size and behavior are preserved.

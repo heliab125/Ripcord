@@ -91,3 +91,8 @@ opt-level = 3
 
 [profile.release.package.tiny-skia]
 opt-level = 3
+
+[workspace]
+members = [".", "crates/ripcord-app"]
+default-members = ["."]
+resolver = "3"
