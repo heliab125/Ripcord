@@ -12,6 +12,7 @@ use std::{
     time::Duration,
 };
 
+use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -22,6 +23,7 @@ use tokio::{
 use crate::{
     host::Host,
     mcp::{self, McpHandler},
+    observe::ObserveService,
 };
 
 pub const DEFAULT_MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
@@ -38,6 +40,87 @@ pub enum McpHttpError {
     InvalidBind(String),
     #[error("invalid token file {path}: {reason}")]
     TokenFile { path: PathBuf, reason: String },
+    #[error("configuration unavailable: {0}")]
+    Config(String),
+}
+
+/// One HTTP MCP session. Control sessions retain a differential observation
+/// view; observation-only sessions are stateless.
+pub trait HttpMcpSession: Send + Sync {
+    fn handle(&self, request: Value) -> BoxFuture<'_, Option<Value>>;
+}
+
+/// Factory and stop hook for the JSON-RPC service behind the HTTP transport.
+pub trait HttpMcpService: Send + Sync {
+    fn new_session(&self) -> Arc<dyn HttpMcpSession>;
+    fn is_stop(&self, _request: &Value) -> bool {
+        false
+    }
+    fn handle_stop(&self, request: Value) -> BoxFuture<'_, Option<Value>>;
+}
+
+struct ControlService {
+    host: Arc<dyn Host>,
+}
+
+struct ControlSession {
+    host: Arc<dyn Host>,
+    handler: Mutex<McpHandler>,
+}
+
+impl HttpMcpSession for ControlSession {
+    fn handle(&self, request: Value) -> BoxFuture<'_, Option<Value>> {
+        Box::pin(async move {
+            let mut handler = self.handler.lock().await;
+            handler.handle(&*self.host, request).await
+        })
+    }
+}
+
+impl HttpMcpService for ControlService {
+    fn new_session(&self) -> Arc<dyn HttpMcpSession> {
+        Arc::new(ControlSession {
+            host: self.host.clone(),
+            handler: Mutex::new(McpHandler::new()),
+        })
+    }
+
+    fn is_stop(&self, request: &Value) -> bool {
+        mcp::is_stop_request(request)
+    }
+
+    fn handle_stop(&self, request: Value) -> BoxFuture<'_, Option<Value>> {
+        let host = self.host.clone();
+        Box::pin(async move { mcp::handle_stateless(&*host, request).await })
+    }
+}
+
+struct ObserveHttpService {
+    service: ObserveService,
+}
+
+struct ObserveHttpSession {
+    service: ObserveService,
+}
+
+impl HttpMcpSession for ObserveHttpSession {
+    fn handle(&self, request: Value) -> BoxFuture<'_, Option<Value>> {
+        let service = self.service.clone();
+        Box::pin(async move { service.handle_request(request).await })
+    }
+}
+
+impl HttpMcpService for ObserveHttpService {
+    fn new_session(&self) -> Arc<dyn HttpMcpSession> {
+        Arc::new(ObserveHttpSession {
+            service: self.service.clone(),
+        })
+    }
+
+    fn handle_stop(&self, request: Value) -> BoxFuture<'_, Option<Value>> {
+        let service = self.service.clone();
+        Box::pin(async move { service.handle_request(request).await })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -194,6 +277,30 @@ fn restrict_windows_file(path: &Path) -> io::Result<()> {
 
 /// Serve MCP over loopback HTTP until the future is cancelled.
 pub async fn serve(host: Arc<dyn Host>, options: HttpOptions) -> Result<(), McpHttpError> {
+    serve_service(
+        Arc::new(ControlService { host }),
+        options,
+        "Ripcord MCP HTTP",
+    )
+    .await
+}
+
+/// Serve the observation-only MCP tool set over loopback HTTP.
+pub async fn serve_observe(options: HttpOptions) -> Result<(), McpHttpError> {
+    let service = ObserveService::default_service().map_err(McpHttpError::Config)?;
+    serve_service(
+        Arc::new(ObserveHttpService { service }),
+        options,
+        "Ripcord MCP HTTP (observation-only)",
+    )
+    .await
+}
+
+async fn serve_service(
+    service: Arc<dyn HttpMcpService>,
+    options: HttpOptions,
+    label: &str,
+) -> Result<(), McpHttpError> {
     let token = load_or_create_token(&options.token_file)?;
     let listener = TcpListener::bind(SocketAddr::new(options.bind, options.port)).await?;
     let local = listener.local_addr()?;
@@ -207,12 +314,12 @@ pub async fn serve(host: Arc<dyn Host>, options: HttpOptions) -> Result<(), McpH
         format!("{}:{}", local.ip(), local.port())
     };
     eprintln!(
-        "Ripcord MCP HTTP listening on http://{authority}/mcp (token file: {})",
+        "{label} listening on http://{authority}/mcp (token file: {})",
         options.token_file.display()
     );
-    serve_listener(
+    serve_listener_with_service(
         listener,
-        host,
+        service,
         token,
         options.max_body_bytes,
         port,
@@ -243,8 +350,46 @@ pub async fn serve_listener(
     max_body_bytes: usize,
     port: u16,
 ) -> Result<(), McpHttpError> {
+    serve_listener_with_service(
+        listener,
+        Arc::new(ControlService { host }),
+        token,
+        max_body_bytes,
+        port,
+    )
+    .await
+}
+
+/// Serve the observation-only tool set on an already-bound listener with an
+/// explicit authorization store path (used by tests and embedding callers).
+pub async fn serve_observe_listener(
+    listener: TcpListener,
+    store_path: PathBuf,
+    token: String,
+    max_body_bytes: usize,
+    port: u16,
+) -> Result<(), McpHttpError> {
+    serve_listener_with_service(
+        listener,
+        Arc::new(ObserveHttpService {
+            service: ObserveService::new(store_path),
+        }),
+        token,
+        max_body_bytes,
+        port,
+    )
+    .await
+}
+
+async fn serve_listener_with_service(
+    listener: TcpListener,
+    service: Arc<dyn HttpMcpService>,
+    token: String,
+    max_body_bytes: usize,
+    port: u16,
+) -> Result<(), McpHttpError> {
     let server = Arc::new(Server {
-        host,
+        service,
         token: Arc::new(token.into_bytes()),
         sessions: Mutex::new(HashMap::new()),
         max_body_bytes,
@@ -261,10 +406,10 @@ pub async fn serve_listener(
     }
 }
 
-type SharedHandler = Arc<Mutex<McpHandler>>;
+type SharedHandler = Arc<dyn HttpMcpSession>;
 
 struct Server {
-    host: Arc<dyn Host>,
+    service: Arc<dyn HttpMcpService>,
     token: Arc<Vec<u8>>,
     sessions: Mutex<HashMap<String, SharedHandler>>,
     max_body_bytes: usize,
@@ -321,7 +466,7 @@ impl Server {
 
     async fn create_session(&self) -> (String, SharedHandler) {
         let id = uuid::Uuid::new_v4().to_string();
-        let handler: SharedHandler = Arc::new(Mutex::new(McpHandler::new()));
+        let handler: SharedHandler = self.service.new_session();
         self.sessions
             .lock()
             .await
@@ -333,7 +478,7 @@ impl Server {
         let mut sessions = self.sessions.lock().await;
         sessions
             .entry(String::new())
-            .or_insert_with(|| Arc::new(Mutex::new(McpHandler::new())))
+            .or_insert_with(|| self.service.new_session())
             .clone()
     }
 }
@@ -745,11 +890,9 @@ async fn post_jsonrpc(server: &Server, request: HttpRequest) -> HttpResponse {
         let has_id = item.get("id").is_some();
         if method == Some("initialize") && has_id {
             let (session_id, handler) = server.create_session().await;
-            let mut guard = handler.lock().await;
-            if let Some(response) = guard.handle(&*server.host, item).await {
+            if let Some(response) = handler.handle(item).await {
                 responses.push(response);
             }
-            drop(guard);
             assigned_session = Some(session_id);
             continue;
         }
@@ -770,9 +913,9 @@ async fn post_jsonrpc(server: &Server, request: HttpRequest) -> HttpResponse {
                 }
             }
         };
-        if mcp::is_stop_request(&item) {
+        if server.service.is_stop(&item) {
             // A stop must not queue behind a slow observe/act on the same session.
-            if let Some(response) = mcp::handle_stateless(&*server.host, item).await {
+            if let Some(response) = server.service.handle_stop(item).await {
                 responses.push(response);
             }
             continue;
@@ -781,8 +924,7 @@ async fn post_jsonrpc(server: &Server, request: HttpRequest) -> HttpResponse {
             // Notifications carry no response and never execute a mutation.
             continue;
         }
-        let mut guard = handler.lock().await;
-        if let Some(response) = guard.handle(&*server.host, item).await {
+        if let Some(response) = handler.handle(item).await {
             responses.push(response);
         }
     }

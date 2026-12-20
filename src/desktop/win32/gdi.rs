@@ -4,12 +4,21 @@ use std::io;
 use std::ptr::null_mut;
 
 use windows_sys::Win32::{
-    Foundation::POINT,
+    Foundation::{HWND, POINT},
     Graphics::Gdi::*,
     UI::{HiDpi::*, WindowsAndMessaging::*},
 };
 
 use super::{Rect, RgbaImage};
+
+// PrintWindow lives in windows-sys behind the Storage::Xps feature; declare the
+// user32 entry point directly so gdi stays usable without that feature.
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn PrintWindow(hwnd: HWND, hdc: HDC, flags: u32) -> i32;
+}
+
+const PW_RENDERFULLCONTENT: u32 = 2;
 
 // Tokio workers can be reused for unrelated code. Never change the process
 // DPI policy or leave a different awareness context on the calling thread.
@@ -166,6 +175,29 @@ impl Dib {
             pixel[3] = 255;
         }
         RgbaImage::from_raw(bounds.width, bounds.height, data)
+            .ok_or_else(|| io::Error::other("Invalid DIB dimensions"))
+    }
+
+    /// Render one window through PrintWindow into a fresh RGBA image.
+    pub(crate) fn capture_window(hwnd: HWND, width: u32, height: u32) -> io::Result<RgbaImage> {
+        let _pixels = PhysicalPixels::enter()?;
+        let dib = Self::new(width, height)?;
+        let mut data = unsafe {
+            if PrintWindow(hwnd, dib.dc, PW_RENDERFULLCONTENT) == 0
+                && PrintWindow(hwnd, dib.dc, 0) == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+            if GdiFlush() == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            std::slice::from_raw_parts(dib.bits, dib.len).to_vec()
+        };
+        for pixel in data.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+            pixel[3] = 255;
+        }
+        RgbaImage::from_raw(width, height, data)
             .ok_or_else(|| io::Error::other("Invalid DIB dimensions"))
     }
 }

@@ -198,6 +198,7 @@ pub async fn dispatch_management(
             host,
             host_config,
             headless,
+            observe_only,
             dry_run,
         } => {
             let exe = std::env::current_exe().map_err(|_| ExitStatusCode::Runtime)?;
@@ -205,7 +206,11 @@ pub async fn dispatch_management(
                 host,
                 Some(&exe),
                 host_config.as_deref(),
-                ConnectOptions { headless, dry_run },
+                ConnectOptions {
+                    headless,
+                    dry_run,
+                    observe_only,
+                },
             )
             .map_err(|_| ExitStatusCode::Config)?;
             if dry_run {

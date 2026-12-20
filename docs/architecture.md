@@ -74,6 +74,7 @@ In `v0.3`, a single interactive loop mixed display calls, model turns, overlays,
 | Add a CLI subcommand or TUI view | `src/cli/`, `src/tui/` |
 | Change the desktop GUI | `crates/ripcord-app/src/{app,pages,backend}.rs` |
 | Discover models from a provider endpoint | `src/models/discover.rs` |
+| Observation-only MCP and authorized window capture | `src/observe.rs`, `src/window_capture.rs`, `src/config/window_auth.rs` |
 | Add or adjust a coding agent host in `connect` | `src/connect/mod.rs` |
 | Update 6-locale UI copy | `src/i18n/catalog.rs` |
 

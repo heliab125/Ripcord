@@ -11,12 +11,14 @@ use ripcord::{
     config::{
         AppConfig, ControlSettings, CredentialsStore, EnvFileStore, HudAnchor, HudStyle,
         MemoryStore, ModelEdit, ProviderConfig, RecordingSettings, SkinId, UiSettings,
+        WindowAuthorization, WindowAuthorizationStore,
         persist::{save_control_settings, save_model_edit, save_recording_settings, save_ui_settings},
     },
     control::{ActionPacing, ExecutionMode, SessionState},
     daemon::{DaemonStatus, IpcRequest},
     models::ModelInfo,
     telemetry::{HistoryRecord, JsonlLedger, UsageSummary},
+    window_capture::{self, WindowDescriptor},
 };
 use crate::backend::{self, BgMessage, BridgeProcess, HostRegistration};
 
@@ -36,13 +38,14 @@ pub enum Page {
     VoiceHud,
     Activity,
     Memory,
+    Windows,
     Integrations,
     Doctor,
     Toml,
 }
 
 impl Page {
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 12] = [
         Page::Overview,
         Page::Providers,
         Page::Models,
@@ -51,6 +54,7 @@ impl Page {
         Page::VoiceHud,
         Page::Activity,
         Page::Memory,
+        Page::Windows,
         Page::Integrations,
         Page::Doctor,
         Page::Toml,
@@ -66,6 +70,7 @@ impl Page {
             Page::VoiceHud => "Voz & HUD",
             Page::Activity => "Atividade",
             Page::Memory => "Memória",
+            Page::Windows => "Captura de janela",
             Page::Integrations => "Integrações",
             Page::Doctor => "Diagnóstico",
             Page::Toml => "Config. TOML",
@@ -85,6 +90,9 @@ impl Page {
             "activity" | "atividade" | "history" | "historico" | "histórico" | "tasks"
             | "tarefas" => Some(Page::Activity),
             "memory" | "memoria" | "memória" => Some(Page::Memory),
+            "windows" | "janelas" | "window" | "window-capture" | "captura-janela" => {
+                Some(Page::Windows)
+            }
             "integrations" | "integracoes" | "integrações" => Some(Page::Integrations),
             "doctor" | "diagnostico" | "diagnóstico" => Some(Page::Doctor),
             "toml" | "config" | "config-toml" => Some(Page::Toml),
@@ -114,6 +122,7 @@ pub enum ConfirmAction {
     StopDaemon,
     ResetSession,
     RestoreControlDefaults,
+    RevokeAllWindows,
 }
 
 #[derive(Clone, Debug)]
@@ -488,11 +497,19 @@ pub struct RipcordApp {
     // Memory
     pub memory: MemoryState,
 
+    // Single-window capture authorizations
+    pub window_list: Vec<WindowDescriptor>,
+    pub window_auths: Vec<WindowAuthorization>,
+    pub windows_loaded: bool,
+    pub windows_error: Option<String>,
+    pub windows_filter: String,
+
     // Integrations / bridge
     pub hosts: Vec<HostRegistration>,
     pub hosts_loaded: bool,
     pub connect_inflight: bool,
     pub connect_headless: bool,
+    pub connect_observe_only: bool,
     pub bridge: BridgeProcess,
     pub bridge_probe_at: Instant,
     pub bridge_port_open: bool,
@@ -585,10 +602,16 @@ impl RipcordApp {
             activity_loaded: false,
             activity_days: 7,
             memory: MemoryState::default(),
+            window_list: Vec::new(),
+            window_auths: Vec::new(),
+            windows_loaded: false,
+            windows_error: None,
+            windows_filter: String::new(),
             hosts: Vec::new(),
             hosts_loaded: false,
             connect_inflight: false,
             connect_headless: false,
+            connect_observe_only: false,
             bridge: BridgeProcess::new(backend::DEFAULT_BRIDGE_PORT),
             bridge_probe_at: Instant::now() - Duration::from_secs(10),
             bridge_port_open: false,
@@ -695,6 +718,35 @@ impl RipcordApp {
             .map(backend::host_registration)
             .collect();
         self.hosts_loaded = true;
+    }
+
+    pub fn window_auth_store(&self) -> WindowAuthorizationStore {
+        WindowAuthorizationStore::new(self.config_dir.join("window-authorizations.json"))
+    }
+
+    pub fn refresh_windows(&mut self) {
+        self.windows_loaded = true;
+        let store = self.window_auth_store();
+        let mut errors = Vec::new();
+        match store.list() {
+            Ok(entries) => self.window_auths = entries,
+            Err(error) => {
+                self.window_auths.clear();
+                errors.push(format!("Autorizações: {error}"));
+            }
+        }
+        match window_capture::list_windows() {
+            Ok(windows) => self.window_list = windows,
+            Err(error) => {
+                self.window_list.clear();
+                errors.push(format!("Janelas: {error}"));
+            }
+        }
+        self.windows_error = if errors.is_empty() {
+            None
+        } else {
+            Some(errors.join(" · "))
+        };
     }
 
     pub fn ensure_toml_loaded(&mut self) {
@@ -1034,6 +1086,15 @@ impl RipcordApp {
                     "Padrões carregados no formulário. Revise os campos e clique em Salvar.",
                 );
             }
+            ConfirmAction::RevokeAllWindows => match self.window_auth_store().clear() {
+                Ok(()) => {
+                    self.refresh_windows();
+                    self.notice_success("Todas as autorizações de captura de janela foram revogadas.");
+                }
+                Err(error) => {
+                    self.notice_error(format!("Não foi possível revogar as autorizações: {error}"));
+                }
+            },
         }
     }
 
@@ -1309,15 +1370,22 @@ impl eframe::App for RipcordApp {
                     {
                         top_action = Some(("Parar sessão", IpcRequest::Stop));
                     }
+                    let daemon_online = self.status.is_some();
                     let paused = self
                         .status
                         .as_ref()
                         .is_some_and(|status| status.session.state == SessionState::Paused);
                     if paused {
-                        if ui.button("Retomar").clicked() {
+                        if ui
+                            .add_enabled(daemon_online, egui::Button::new("Retomar"))
+                            .clicked()
+                        {
                             top_action = Some(("Retomar sessão", IpcRequest::Resume));
                         }
-                    } else if ui.button("Pausar").clicked() {
+                    } else if ui
+                        .add_enabled(daemon_online, egui::Button::new("Pausar"))
+                        .clicked()
+                    {
                         top_action = Some(("Pausar sessão", IpcRequest::Pause));
                     }
                     if ui.button("Atualizar").clicked() {
@@ -1407,6 +1475,7 @@ impl eframe::App for RipcordApp {
                     Page::VoiceHud => self.page_voice_hud(ui),
                     Page::Activity => self.page_activity(ui),
                     Page::Memory => self.page_memory(ui),
+                    Page::Windows => self.page_windows(ui),
                     Page::Integrations => self.page_integrations(ui),
                     Page::Doctor => self.page_doctor(ui),
                     Page::Toml => self.page_toml(ui),
@@ -1429,6 +1498,8 @@ mod tests {
         assert_eq!(Page::from_arg("routes"), Some(Page::Models));
         assert_eq!(Page::from_arg("tasks"), Some(Page::Activity));
         assert_eq!(Page::from_arg("voice"), Some(Page::VoiceHud));
+        assert_eq!(Page::from_arg("windows"), Some(Page::Windows));
+        assert_eq!(Page::from_arg("janelas"), Some(Page::Windows));
         assert_eq!(Page::from_arg("integrations"), Some(Page::Integrations));
         assert_eq!(Page::from_arg("doctor"), Some(Page::Doctor));
         assert_eq!(Page::from_arg("toml"), Some(Page::Toml));

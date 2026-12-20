@@ -18,8 +18,10 @@ pub mod legacy;
 pub mod memory;
 pub mod migrate;
 pub mod persist;
+pub mod window_auth;
 
 pub use credentials::{CredentialsStore, EnvFileStore, SecretSource, SecretValue};
+pub use window_auth::{WindowAuthorization, WindowAuthorizationStore};
 pub use memory::{
     EpochSnapshot, MemoryConfig, MemoryProfileId, MemoryRevision, MemorySnapshot, MemoryStore,
 };

@@ -7,6 +7,7 @@ use ripcord::{
     connect::HostKind,
     control::{ActionPacing, ExecutionMode, SessionState},
     daemon::IpcRequest,
+    window_capture,
 };
 use zeroize::Zeroize;
 
@@ -372,6 +373,10 @@ impl RipcordApp {
             ConfirmAction::RestoreControlDefaults => (
                 "Restaurar padrões",
                 "Carregar os padrões seguros no formulário de controle? Nada é salvo até você clicar em Salvar.".into(),
+            ),
+            ConfirmAction::RevokeAllWindows => (
+                "Revogar autorizações de janela",
+                "Revogar todas as autorizações de captura de janela? O MCP em modo observação passará a recusar qualquer captura até você autorizar novamente.".into(),
             ),
         };
         self.confirm = Some(ConfirmDialog {
@@ -1867,6 +1872,163 @@ impl RipcordApp {
     }
 
     // ---------------------------------------------------------------------
+    // Single-window capture authorizations
+    // ---------------------------------------------------------------------
+    pub fn page_windows(&mut self, ui: &mut egui::Ui) {
+        if !self.windows_loaded {
+            self.refresh_windows();
+        }
+        ui.heading("Captura de janela");
+        ui.colored_label(
+            MUTED,
+            "Autorize uma janela específica para captura única via MCP em modo observação (`ripcord mcp --observe-only` / `mcp-http --observe-only`). Sem autorização o servidor recusa a captura; ele não lista nem acessa outras janelas, não usa teclado/mouse/shell e não faz captura contínua nem de tela inteira.",
+        );
+        ui.add_space(4.0);
+        let store_path = self.window_auth_store().path().to_path_buf();
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(MUTED, "Autorizações:");
+            ui.monospace(store_path.display().to_string());
+            if ui.small_button("Atualizar lista").clicked() {
+                self.refresh_windows();
+            }
+            if !self.window_auths.is_empty() && ui.small_button("Revogar todas").clicked() {
+                self.open_confirm(ConfirmAction::RevokeAllWindows);
+            }
+        });
+        if let Some(error) = self.windows_error.clone() {
+            ui.colored_label(RED, error);
+        }
+        ui.add_space(4.0);
+
+        let auths = self.window_auths.clone();
+        let windows = self.window_list.clone();
+        let mut action: Option<WindowAction> = None;
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("Janelas autorizadas").strong().color(ACCENT));
+            ui.separator();
+            if auths.is_empty() {
+                ui.colored_label(
+                    MUTED,
+                    "Nenhuma janela autorizada. O MCP em modo observação recusará qualquer captura.",
+                );
+            } else {
+                for auth in &auths {
+                    let open = windows
+                        .iter()
+                        .any(|window| window.id.eq_ignore_ascii_case(&auth.window_id));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.colored_label(
+                            if open { GREEN } else { YELLOW },
+                            if open { "aberta" } else { "fechada/oculta" },
+                        );
+                        ui.label(RichText::new(&auth.title).strong());
+                        ui.colored_label(MUTED, auth.app.as_deref().unwrap_or("—"));
+                        ui.monospace(format!("pid {} · id {}", auth.pid, auth.window_id));
+                        ui.small(format!(
+                            "autorizada em {}",
+                            backend::format_timestamp_ms(auth.authorized_at_ms)
+                        ));
+                        if ui.small_button("Revogar").clicked() {
+                            action = Some(WindowAction::Revoke(auth.window_id.clone()));
+                        }
+                    });
+                }
+            }
+        });
+        ui.add_space(4.0);
+
+        let mut filter = self.windows_filter.clone();
+        ui.horizontal(|ui| {
+            ui.label("Filtrar janelas:");
+            ui.add(
+                egui::TextEdit::singleline(&mut filter)
+                    .desired_width(300.0)
+                    .hint_text("título ou app"),
+            );
+            ui.label(format!("{} janela(s) visível(is)", windows.len()));
+        });
+        self.windows_filter = filter.clone();
+        let needle = filter.trim().to_lowercase();
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(
+                RichText::new("Janelas visíveis (escolha uma para autorizar)")
+                    .strong()
+                    .color(ACCENT),
+            );
+            ui.separator();
+            let mut shown = 0usize;
+            for window in &windows {
+                let haystack = format!(
+                    "{} {}",
+                    window.title,
+                    window.app.as_deref().unwrap_or("")
+                )
+                .to_lowercase();
+                if !needle.is_empty() && !haystack.contains(&needle) {
+                    continue;
+                }
+                shown += 1;
+                let authorized = auths
+                    .iter()
+                    .any(|auth| auth.window_id.eq_ignore_ascii_case(&window.id));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(&window.title).strong());
+                    ui.colored_label(MUTED, window.app.as_deref().unwrap_or("—"));
+                    ui.monospace(format!("pid {}", window.pid));
+                    ui.small(format!("id {}", window.id));
+                    if let Some(bounds) = window.bounds {
+                        ui.small(format!("{}×{}", bounds.width, bounds.height));
+                    }
+                    if authorized {
+                        ui.colored_label(GREEN, "autorizada");
+                    } else if ui.small_button("Autorizar").clicked() {
+                        action = Some(WindowAction::Authorize(window.clone()));
+                    }
+                });
+            }
+            if shown == 0 {
+                ui.colored_label(MUTED, "Nenhuma janela corresponde ao filtro.");
+            }
+        });
+        ui.add_space(4.0);
+        ui.colored_label(
+            MUTED,
+            "A autorização vale para esta instância da janela (HWND + PID + executável). Se o app fechar ou reiniciar, autorize novamente. A captura é um único snapshot JPEG sob demanda.",
+        );
+
+        match action {
+            Some(WindowAction::Authorize(window)) => {
+                let authorization = window_capture::authorization_for(&window);
+                match self.window_auth_store().authorize(authorization) {
+                    Ok(_) => {
+                        self.refresh_windows();
+                        self.notice_success(format!(
+                            "Janela `{}` autorizada para captura única via MCP.",
+                            window.title
+                        ));
+                    }
+                    Err(error) => self
+                        .notice_error(format!("Não foi possível autorizar a janela: {error}")),
+                }
+            }
+            Some(WindowAction::Revoke(id)) => match self.window_auth_store().revoke(&id) {
+                Ok(true) => {
+                    self.refresh_windows();
+                    self.notice_success("Autorização de janela revogada.");
+                }
+                Ok(false) => {
+                    self.refresh_windows();
+                    self.notice_info("A janela já não estava autorizada.");
+                }
+                Err(error) => self.notice_error(format!("Não foi possível revogar: {error}")),
+            },
+            None => {}
+        }
+    }
+
+    // ---------------------------------------------------------------------
     // Integrations
     // ---------------------------------------------------------------------
     pub fn page_integrations(&mut self, ui: &mut egui::Ui) {
@@ -1885,13 +2047,22 @@ impl RipcordApp {
                 &mut self.connect_headless,
                 "Registrar com `mcp --headless` (sem HUD/overlay)",
             );
-            if self.connect_headless {
-                ui.colored_label(
-                    YELLOW,
-                    "Headless usa NoopOverlay: sem anotações visíveis e sem cartão de Confirm local — use com cautela.",
-                );
-            }
+            ui.checkbox(
+                &mut self.connect_observe_only,
+                "Modo observação (`mcp --observe-only`: só captura de janela autorizada; não disputa runtime.lock)",
+            );
         });
+        if self.connect_observe_only {
+            ui.colored_label(
+                GREEN,
+                "Modo observação não abre HUD, não usa teclado/mouse/shell, só captura janela autorizada na página Captura de janela e inicia mesmo com outra instância ativa.",
+            );
+        } else if self.connect_headless {
+            ui.colored_label(
+                YELLOW,
+                "Headless usa NoopOverlay: sem anotações visíveis e sem cartão de Confirm local — use com cautela.",
+            );
+        }
         ui.add_space(4.0);
 
         let hosts = self.hosts.clone();
@@ -1899,6 +2070,7 @@ impl RipcordApp {
         let binary_missing = binary.is_none();
         let connect_inflight = self.connect_inflight;
         let headless = self.connect_headless;
+        let observe_only = self.connect_observe_only;
         let mut host_action: Option<HostAction> = None;
 
         for state in &hosts {
@@ -1909,10 +2081,11 @@ impl RipcordApp {
                     .as_ref()
                     .map(|path| path.display().to_string())
                     .unwrap_or_else(|| r"C:\caminho\ripcord.exe".into());
-                let args = if headless {
-                    r#"["mcp","--headless"]"#
-                } else {
-                    r#"["mcp"]"#
+                let args = match (observe_only, headless) {
+                    (true, true) => r#"["mcp","--observe-only","--headless"]"#,
+                    (true, false) => r#"["mcp","--observe-only"]"#,
+                    (false, true) => r#"["mcp","--headless"]"#,
+                    (false, false) => r#"["mcp"]"#,
                 };
                 format!(
                     "[mcp_servers.ripcord]\ncommand = '{exe}'\nargs = {args}\nstartup_timeout_sec = 30\ntool_timeout_sec = 120\nenabled = true"
@@ -2018,11 +2191,17 @@ impl RipcordApp {
         match host_action {
             Some(HostAction::Connect(host)) => {
                 self.connect_inflight = true;
-                backend::spawn_connect(self.tx.clone(), host, "connect", self.connect_headless);
+                backend::spawn_connect(
+                    self.tx.clone(),
+                    host,
+                    "connect",
+                    self.connect_headless,
+                    self.connect_observe_only,
+                );
             }
             Some(HostAction::Disconnect(host)) => {
                 self.connect_inflight = true;
-                backend::spawn_connect(self.tx.clone(), host, "disconnect", false);
+                backend::spawn_connect(self.tx.clone(), host, "disconnect", false, false);
             }
             Some(HostAction::Refresh) => self.refresh_hosts(),
             None => {}
@@ -2036,6 +2215,7 @@ impl RipcordApp {
         let bridge_running = self.bridge.is_running();
         let bridge_port_open = self.bridge_port_open;
         let bridge_error = self.bridge.last_error.clone();
+        let daemon_online = self.status.is_some();
         let mut port = self.bridge.port;
         let token_path = ripcord::mcp_http::default_token_path();
         let url = format!("http://127.0.0.1:{port}/mcp");
@@ -2060,6 +2240,12 @@ impl RipcordApp {
             });
             if let Some(error) = &bridge_error {
                 ui.colored_label(YELLOW, error);
+            }
+            if bridge_running && !daemon_online {
+                ui.colored_label(
+                    YELLOW,
+                    "Ponte rodando sem daemon: este processo ocupa runtime.lock. Um `ripcord mcp` normal falhará com \"Another acting Ripcord process already holds runtime.lock\"; use `--observe-only` no cliente ou inicie o daemon para compartilhar o controle via IPC.",
+                );
             }
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(MUTED, "URL:");
@@ -2527,6 +2713,11 @@ enum TomlAction {
     Reload,
     MigratePreview,
     MigrateApply,
+}
+
+enum WindowAction {
+    Authorize(ripcord::window_capture::WindowDescriptor),
+    Revoke(String),
 }
 
 fn doctor_name(name: &str) -> &str {

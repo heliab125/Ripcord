@@ -21,6 +21,8 @@ pub enum HostKind {
 pub struct ConnectOptions {
     pub headless: bool,
     pub dry_run: bool,
+    /// Register with `mcp --observe-only` so the server never claims runtime.lock.
+    pub observe_only: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -109,13 +111,29 @@ pub fn disconnect(
 
 const MCP_ARGS: [&str; 1] = ["mcp"];
 const MCP_HEADLESS_ARGS: [&str; 2] = ["mcp", "--headless"];
+const MCP_OBSERVE_ARGS: [&str; 2] = ["mcp", "--observe-only"];
+const MCP_OBSERVE_HEADLESS_ARGS: [&str; 3] = ["mcp", "--observe-only", "--headless"];
 
-fn mcp_args(headless: bool) -> &'static [&'static str] {
-    if headless { &MCP_HEADLESS_ARGS } else { &MCP_ARGS }
+fn mcp_args(headless: bool, observe_only: bool) -> &'static [&'static str] {
+    match (headless, observe_only) {
+        (false, false) => &MCP_ARGS,
+        (true, false) => &MCP_HEADLESS_ARGS,
+        (false, true) => &MCP_OBSERVE_ARGS,
+        (true, true) => &MCP_OBSERVE_HEADLESS_ARGS,
+    }
+}
+
+fn is_mcp_args(args: &[&str]) -> bool {
+    args.first() == Some(&"mcp")
+        && matches!(
+            &args[1..],
+            [] | ["--headless"] | ["--observe-only"] | ["--observe-only", "--headless"]
+        )
 }
 
 fn is_mcp_arg_list(args: &[Value]) -> bool {
-    args == [json!("mcp")] || args == [json!("mcp"), json!("--headless")]
+    let parsed: Option<Vec<&str>> = args.iter().map(Value::as_str).collect();
+    parsed.is_some_and(|args| is_mcp_args(&args))
 }
 
 fn update(
@@ -135,17 +153,20 @@ fn update(
             original.as_deref().unwrap_or(""),
             binary,
             options.headless,
+            options.observe_only,
         )?,
         HostKind::OpenCode => edit_opencode_json(
             original.as_deref().unwrap_or("{}"),
             binary,
             options.headless,
+            options.observe_only,
         )?,
         HostKind::ClaudeCode | HostKind::Cursor => edit_json(
             original.as_deref().unwrap_or("{}"),
             "mcpServers",
             binary,
             options.headless,
+            options.observe_only,
         )?,
     };
     let Some(next) = next else {
@@ -222,10 +243,14 @@ fn is_managed_opencode(entry: &Value) -> bool {
                 .get("command")
                 .and_then(Value::as_array)
                 .is_some_and(|arr| {
-                    matches!(arr.len(), 2 | 3)
+                    matches!(arr.len(), 2..=4)
                         && arr[0].as_str().is_some_and(our_executable)
-                        && arr[1] == "mcp"
-                        && (arr.len() == 2 || arr[2] == "--headless")
+                        && arr
+                            .iter()
+                            .skip(1)
+                            .map(Value::as_str)
+                            .collect::<Option<Vec<_>>>()
+                            .is_some_and(|args| is_mcp_args(&args))
                 })
     })
 }
@@ -241,7 +266,7 @@ fn is_managed_toml(item: &Item) -> bool {
                 .and_then(toml_edit::Value::as_array)
                 .is_some_and(|arr| {
                     let args: Vec<&str> = arr.iter().filter_map(|v| v.as_str()).collect();
-                    args == ["mcp"] || args == ["mcp", "--headless"]
+                    is_mcp_args(&args)
                 })
     })
 }
@@ -251,6 +276,7 @@ fn edit_json(
     key: &str,
     binary: Option<&str>,
     headless: bool,
+    observe_only: bool,
 ) -> io::Result<Option<String>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
@@ -265,7 +291,7 @@ fn edit_json(
         }
         servers.insert(
             "ripcord".into(),
-            json!({"command":command,"args":mcp_args(headless)}),
+            json!({"command":command,"args":mcp_args(headless, observe_only)}),
         );
     } else {
         let Some(servers) = map.get_mut(key).and_then(Value::as_object_mut) else {
@@ -286,6 +312,7 @@ fn edit_opencode_json(
     raw: &str,
     binary: Option<&str>,
     headless: bool,
+    observe_only: bool,
 ) -> io::Result<Option<String>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
@@ -303,10 +330,8 @@ fn edit_opencode_json(
         if servers.contains_key("ripcord") {
             return Ok(None);
         }
-        let mut argv = vec![json!(command), json!("mcp")];
-        if headless {
-            argv.push(json!("--headless"));
-        }
+        let mut argv = vec![json!(command)];
+        argv.extend(mcp_args(headless, observe_only).iter().map(|arg| json!(arg)));
         servers.insert(
             "ripcord".into(),
             json!({"type":"local","command":argv}),
@@ -332,7 +357,12 @@ fn edit_opencode_json(
     Ok(Some(serde_json::to_string_pretty(&root)? + "\n"))
 }
 
-fn edit_toml(raw: &str, binary: Option<&str>, headless: bool) -> io::Result<Option<String>> {
+fn edit_toml(
+    raw: &str,
+    binary: Option<&str>,
+    headless: bool,
+    observe_only: bool,
+) -> io::Result<Option<String>> {
     let mut doc = raw
         .parse::<DocumentMut>()
         .map_err(|_| io::ErrorKind::InvalidData)?;
@@ -348,7 +378,7 @@ fn edit_toml(raw: &str, binary: Option<&str>, headless: bool) -> io::Result<Opti
         let mut entry = Table::new();
         entry["command"] = toml_edit::value(command);
         entry["args"] = toml_edit::value(
-            mcp_args(headless)
+            mcp_args(headless, observe_only)
                 .iter()
                 .copied()
                 .collect::<toml_edit::Array>(),
@@ -391,10 +421,15 @@ mod tests {
     }
 
     #[test]
-    fn managed_entries_accept_visible_and_headless_forms() {
+    fn managed_entries_accept_visible_headless_and_observe_forms() {
         let exe = std::env::current_exe().unwrap();
         let program = exe.to_str().unwrap();
-        for args in [json!(["mcp"]), json!(["mcp", "--headless"])] {
+        for args in [
+            json!(["mcp"]),
+            json!(["mcp", "--headless"]),
+            json!(["mcp", "--observe-only"]),
+            json!(["mcp", "--observe-only", "--headless"]),
+        ] {
             assert!(is_managed_standard(
                 &json!({"command": program, "args": args})
             ));
@@ -402,6 +437,8 @@ mod tests {
         for args in [
             json!([program, "mcp"]),
             json!([program, "mcp", "--headless"]),
+            json!([program, "mcp", "--observe-only"]),
+            json!([program, "mcp", "--observe-only", "--headless"]),
         ] {
             assert!(is_managed_opencode(
                 &json!({"type": "local", "command": args})
@@ -422,6 +459,7 @@ mod tests {
         let options = ConnectOptions {
             headless: true,
             dry_run: false,
+            observe_only: false,
         };
         assert_eq!(
             connect_with_options(HostKind::Codex, &exe, Some(&path), options).unwrap(),
@@ -460,6 +498,7 @@ mod tests {
             ConnectOptions {
                 headless: true,
                 dry_run: true,
+                observe_only: false,
             },
         )
         .unwrap();

@@ -73,8 +73,13 @@ fn needs_appkit(cli: &Cli) -> bool {
         Some(Command::Mcp {
             print_config,
             headless,
-        }) => print_config.is_none() && !headless,
-        Some(Command::McpHttp { headless, .. }) => !headless,
+            observe_only,
+        }) => print_config.is_none() && !headless && !observe_only,
+        Some(Command::McpHttp {
+            headless,
+            observe_only,
+            ..
+        }) => !headless && !observe_only,
         Some(Command::Run { headless, .. }) => !headless,
         Some(Command::Doctor { .. })
         | Some(Command::SelfCheck)
@@ -1053,6 +1058,51 @@ async fn execute(mut cli: Cli) -> Result<(), Error> {
             }
         }
     }
+    // Observation-only MCP servers never initialize a desktop, acquire
+    // DesktopClaim/runtime.lock, load models, or read credentials. They can
+    // therefore run beside another acting Ripcord process or MCP bridge.
+    if matches!(
+        cli.command,
+        Some(
+            Command::Mcp {
+                observe_only: true,
+                ..
+            } | Command::McpHttp {
+                observe_only: true,
+                ..
+            }
+        )
+    ) {
+        let command = cli.command.take().ok_or("Missing command")?;
+        let work = async {
+            match command {
+                Command::Mcp { .. } => {
+                    tracing::info!("Observation-only MCP ready on standard I/O");
+                    ripcord::observe::serve_stdio().await?;
+                }
+                Command::McpHttp {
+                    bind,
+                    port,
+                    token_file,
+                    port_file,
+                    ..
+                } => {
+                    let options = mcp_http_options(&bind, port, token_file, port_file)?;
+                    tracing::info!("Observation-only MCP HTTP ready on loopback");
+                    mcp_http::serve_observe(options).await?;
+                }
+                _ => unreachable!(),
+            }
+            Ok::<(), Error>(())
+        };
+        return tokio::select! {
+            result = work => result,
+            signal = tokio::signal::ctrl_c() => {
+                signal?;
+                Err(interrupted())
+            }
+        };
+    }
     let app = cli_app_config(&cli)?;
     let command = cli.command.take().ok_or("Missing command")?;
     let observe_only = matches!(command, Command::Bench { gui: false, .. });
@@ -1220,10 +1270,11 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
         Some(Command::Mcp {
             print_config: Some(target),
             headless,
-        }) => Some((*target, *headless)),
+            observe_only,
+        }) => Some((*target, *headless, *observe_only)),
         _ => None,
     };
-    if let Some((target, headless)) = print_config {
+    if let Some((target, headless, observe_only)) = print_config {
         #[cfg(target_os = "linux")]
         if cli.forget_session {
             // Printing changes nothing, so forgetting would silently not happen.
@@ -1235,6 +1286,9 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
         }
         let exe = std::env::current_exe()?.canonicalize()?;
         let mut command = vec![exe.clone(), PathBuf::from("mcp")];
+        if observe_only {
+            command.push(PathBuf::from("--observe-only"));
+        }
         if headless {
             command.push(PathBuf::from("--headless"));
         }
@@ -1297,6 +1351,9 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
             PrintConfigTarget::Vovy => {
                 let token_file = mcp_http::default_token_path();
                 let mut start_args = vec!["mcp-http".to_owned(), "--port".to_owned(), "47825".to_owned()];
+                if observe_only {
+                    start_args.push("--observe-only".to_owned());
+                }
                 if headless {
                     start_args.push("--headless".to_owned());
                 }
@@ -1388,6 +1445,8 @@ fn appkit_only_starts_for_commands_that_use_the_hud() {
     let check = |args: &[&str]| needs_appkit(&Cli::try_parse_from(args).unwrap());
     assert!(check(&["ripcord", "mcp"]));
     assert!(!check(&["ripcord", "mcp", "--headless"]));
+    assert!(!check(&["ripcord", "mcp", "--observe-only"]));
+    assert!(!check(&["ripcord", "mcp-http", "--observe-only"]));
     assert!(!check(&["ripcord", "mcp", "--print-config"]));
     assert!(!check(&["ripcord", "run", "--headless"]));
     assert!(check(&["ripcord", "doctor"]));
@@ -1406,6 +1465,7 @@ mod tests {
         let mcp = Command::Mcp {
             print_config: None,
             headless: false,
+            observe_only: false,
         };
         let run = Command::Run {
             prompt: None,

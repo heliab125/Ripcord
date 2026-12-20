@@ -434,7 +434,13 @@ pub fn host_label(host: HostKind) -> &'static str {
     }
 }
 
-pub fn spawn_connect(tx: Sender<BgMessage>, host: HostKind, verb: &'static str, headless: bool) {
+pub fn spawn_connect(
+    tx: Sender<BgMessage>,
+    host: HostKind,
+    verb: &'static str,
+    headless: bool,
+    observe_only: bool,
+) {
     thread::spawn(move || {
         let result = (|| -> Result<String, String> {
             let path = ripcord::connect::config_path(host, None).map_err(|e| e.to_string())?;
@@ -447,6 +453,9 @@ pub fn spawn_connect(tx: Sender<BgMessage>, host: HostKind, verb: &'static str, 
             match verb {
                 "connect" => {
                     args.extend(["connect".to_owned(), host_cli_name(host).to_owned()]);
+                    if observe_only {
+                        args.push("--observe-only".into());
+                    }
                     if headless {
                         args.push("--headless".into());
                     }
@@ -552,9 +561,13 @@ pub fn host_registration(host: HostKind) -> HostRegistration {
     };
     let expected = ripcord_binary();
     let managed_standard = |command: &str, args: &[String]| {
-        args.len() <= 2
-            && args.first().is_some_and(|arg| arg == "mcp")
-            && (args.len() == 1 || args.get(1).is_some_and(|arg| arg == "--headless"))
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let valid_args = args.first() == Some(&"mcp")
+            && matches!(
+                &args[1..],
+                [] | ["--headless"] | ["--observe-only"] | ["--observe-only", "--headless"]
+            );
+        valid_args
             && expected
                 .as_deref()
                 .is_some_and(|binary| same_executable(command, binary))

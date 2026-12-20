@@ -24,7 +24,7 @@ fn help_describes_all_four_commands_and_their_options() {
         ),
         (
             vec!["mcp", "--help"],
-            vec!["--config", "--print-config", "--headless"],
+            vec!["--config", "--print-config", "--headless", "--observe-only"],
         ),
     ] {
         let output = Command::new(BIN).args(&args).output().unwrap();

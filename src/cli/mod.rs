@@ -118,7 +118,7 @@ pub enum Command {
         action: Option<UplinkCommand>,
     },
     /// Register Ripcord with a host.
-    #[command(after_help = examples!("connect codex", "connect codex --headless", "connect codex --dry-run"))]
+    #[command(after_help = examples!("connect codex", "connect codex --observe-only", "connect codex --dry-run"))]
     Connect {
         host: HostKind,
         #[arg(long)]
@@ -126,6 +126,9 @@ pub enum Command {
         /// Register the MCP server with `mcp --headless` (no HUD/overlay process).
         #[arg(long)]
         headless: bool,
+        /// Register with `mcp --observe-only` (read-only single-window capture; never claims runtime.lock).
+        #[arg(long)]
+        observe_only: bool,
         /// Show what would change without writing the host configuration.
         #[arg(long)]
         dry_run: bool,
@@ -187,7 +190,7 @@ pub enum Command {
         gui: bool,
     },
     /// Serve desktop tools over line-delimited JSON-RPC on standard I/O.
-    #[command(after_help = examples!("mcp --print-config", "mcp --print-config codex", "mcp --headless"))]
+    #[command(after_help = examples!("mcp --print-config", "mcp --headless", "mcp --observe-only"))]
     Mcp {
         /// Print a host MCP configuration snippet and exit (default: opencode).
         #[arg(long, num_args = 0..=1, default_missing_value = "opencode", value_enum, value_name = "HOST")]
@@ -195,9 +198,12 @@ pub enum Command {
         /// Hide the HUD while keeping desktop tools available on a connected display.
         #[arg(long)]
         headless: bool,
+        /// Read-only observation mode: single-window capture of user-authorized windows only; never claims runtime.lock or exposes desktop input.
+        #[arg(long)]
+        observe_only: bool,
     },
     /// Serve desktop tools over MCP Streamable HTTP on loopback (for Vovy and other MCP clients).
-    #[command(after_help = examples!("mcp-http --port 47825", "mcp-http --port 0", "mcp --print-config vovy"))]
+    #[command(after_help = examples!("mcp-http --port 47825", "mcp-http --observe-only --port 0", "mcp --print-config vovy"))]
     McpHttp {
         /// Loopback address to bind (127.0.0.1 or ::1).
         #[arg(long, default_value = "127.0.0.1")]
@@ -214,6 +220,9 @@ pub enum Command {
         /// Hide the HUD while keeping desktop tools available on a connected display.
         #[arg(long)]
         headless: bool,
+        /// Read-only observation mode: single-window capture of user-authorized windows only; never claims runtime.lock or exposes desktop input.
+        #[arg(long)]
+        observe_only: bool,
     },
     /// Register this executable's KDE desktop entry for KWin Wayland permissions.
     #[cfg(all(target_os = "linux", feature = "wayland"))]

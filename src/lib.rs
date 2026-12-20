@@ -13,6 +13,7 @@ pub mod i18n;
 pub mod mcp;
 pub mod mcp_http;
 pub mod models;
+pub mod observe;
 pub mod overlay;
 pub mod recording;
 #[cfg(target_os = "linux")]
@@ -22,6 +23,7 @@ pub mod tray;
 pub mod tui;
 #[rustfmt::skip]
 pub mod ui_copy;
+pub mod window_capture;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "../tests/fixtures/xvfb.rs"]
 mod xvfb;
