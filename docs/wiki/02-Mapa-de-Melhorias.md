@@ -112,6 +112,8 @@ Esta página consolida, em uma visão de produto e engenharia, o que o estudo do
 
 **Métricas de sucesso:** (1) configurar um provedor/modelo do zero leva < 2 min na GUI; (2) agente ChatGPT/Codex executa uma tarefa real via `ripcord mcp` sem API key no Ripcord; (3) Vovy conecta no bridge e chama ferramentas do Ripcord sem alterar o Vovy; (4) `Confirm` local nunca aprovado por cliente externo; (5) binário principal `ripcord` continua ~10–15 MB e Rust puro.
 
+**Status em 20/12/2026:** Fase 0 e o núcleo da Fase 1 foram implementados e testados no fork (`src/connect/mod.rs`, `src/mcp.rs`, `src/mcp_http.rs`, `src/cli/`, `src/main.rs`; testes em `src/connect/mod.rs`, `src/mcp_http.rs`, `tests/mcp_http_suite.rs`): R-INT-2 concluído; R-INT-1 concluído no transporte (loopback + Bearer + `401` sem OAuth + sessões + `instructions`/`annotations` + `session_stop` preemptivo; `GET` = `405`, sem SSE; auditoria de execução pelo ledger do daemon). Sondas ao vivo: probe estilo Vovy (401 sem chave → 200 com chave → `tools/list`/`tools/call`) e Codex `app-server` via HTTP com `bearer_token_env_var` em `CODEX_HOME` temporário (6 ferramentas). Ferramentas extras `ripcord_ui_open`/`ripcord_doctor` e a Fase 2 (`crates/ripcord-app`) ficam para a próxima etapa; detalhes exatos na página 04.
+
 ---
 
 ## 6. Rastreabilidade (achado → ação)

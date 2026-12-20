@@ -194,14 +194,32 @@ pub async fn dispatch_management(
                 }
             }
         }
-        Command::Connect { host, host_config } => to_value(
-            dispatch_connect(
+        Command::Connect {
+            host,
+            host_config,
+            headless,
+            dry_run,
+        } => {
+            let exe = std::env::current_exe().map_err(|_| ExitStatusCode::Runtime)?;
+            let outcome = dispatch_connect_with_options(
                 host,
-                Some(&std::env::current_exe().map_err(|_| ExitStatusCode::Runtime)?),
+                Some(&exe),
                 host_config.as_deref(),
+                ConnectOptions { headless, dry_run },
             )
-            .map_err(|_| ExitStatusCode::Config)?,
-        )?,
+            .map_err(|_| ExitStatusCode::Config)?;
+            if dry_run {
+                let path = crate::connect::config_path(host, host_config.as_deref()).ok();
+                to_value(serde_json::json!({
+                    "outcome": outcome,
+                    "dry_run": true,
+                    "path": path,
+                    "changed": matches!(outcome, ConnectOutcome::Added | ConnectOutcome::Removed),
+                }))?
+            } else {
+                to_value(outcome)?
+            }
+        }
         Command::Disconnect { host, host_config } => to_value(
             dispatch_connect(host, None, host_config.as_deref())
                 .map_err(|_| ExitStatusCode::Config)?,

@@ -96,8 +96,9 @@ Official prebuilt binaries and `SHA256SUMS` are published only on [GitHub Releas
 | Mode | Start command | Description |
 | --- | --- | --- |
 | **Standalone** | `ripcord ui`<br>`ripcord run --text-only` | 3-step first-run wizard, 7 UI languages (incl. Russian), 4-view terminal console (`Live`, `Models`, `Activity`, `System`), optional local screen recording, voice or text sessions. |
-| **Coding agent MCP** | `ripcord connect claude-code`<br><sub>Also: `codex`, `opencode`, `cursor`</sub> | Registers `ripcord mcp` without changing existing providers (6 tools: `desktop_observe`, `desktop_act`, `overlay_annotate`, `session_status`, `session_resume`, `session_stop`). |
-| **CLI &amp; local ACP** | `ripcord doctor --json`<br>`ripcord uplink list` | 19 commands with `--json` (`provider`, `credential`, `daemon`, `session`, `record`, `memory`, `usage`, `history`) plus local ACP uplinks for `qwen`, `gemini`, `claude-agent-acp`, `codex-acp`, and `qodercli`. |
+| **Coding agent MCP** | `ripcord connect claude-code`<br><sub>Also: `codex`, `opencode`, `cursor`</sub> | Registers `ripcord mcp` without changing existing providers (6 tools: `desktop_observe`, `desktop_act`, `overlay_annotate`, `session_status`, `session_resume`, `session_stop`). Supports `--headless`/`--dry-run`, respects `CODEX_HOME`, and `mcp --print-config [codex\|vovy\|…]` prints host snippets. |
+| **MCP HTTP bridge** | `ripcord mcp-http --port 47825`<br><sub>`ripcord mcp --print-config vovy`</sub> | Loopback Streamable HTTP + Bearer token (`401` without OAuth metadata so Vovy asks for a key) serving the same 6 tools with per-session state and preemptive `session_stop`. |
+| **CLI &amp; local ACP** | `ripcord doctor --json`<br>`ripcord uplink list` | 20 commands with `--json` (`provider`, `credential`, `daemon`, `session`, `record`, `memory`, `usage`, `history`) plus local ACP uplinks for `qwen`, `gemini`, `claude-agent-acp`, `codex-acp`, and `qodercli`. |
 
 Full walkthroughs and examples live in [docs/cli-and-tui.md](docs/cli-and-tui.md) and [docs/configuration.md](docs/configuration.md). To inspect your machine without API keys, run `ripcord doctor --json` or `ripcord self-check`.
 

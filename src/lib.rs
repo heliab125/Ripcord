@@ -11,6 +11,7 @@ pub mod frame;
 pub mod host;
 pub mod i18n;
 pub mod mcp;
+pub mod mcp_http;
 pub mod models;
 pub mod overlay;
 pub mod recording;

@@ -17,6 +17,12 @@ pub enum HostKind {
     Cursor,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ConnectOptions {
+    pub headless: bool,
+    pub dry_run: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectOutcome {
@@ -26,51 +32,121 @@ pub enum ConnectOutcome {
     AlreadyDisconnected,
 }
 
+/// Resolve the Codex configuration path, honoring `CODEX_HOME` like Codex itself.
+pub fn codex_config_path(codex_home: Option<&Path>, home: &Path) -> PathBuf {
+    codex_home
+        .filter(|path| !path.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| home.join(".codex"))
+        .join("config.toml")
+}
+
+fn configured_codex_home() -> Option<PathBuf> {
+    std::env::var_os("CODEX_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
 impl HostKind {
     pub fn default_path(self) -> io::Result<PathBuf> {
-        Ok(std::env::home_dir()
-            .ok_or_else(|| io::Error::other("home directory unavailable"))?
-            .join(match self {
-                Self::ClaudeCode => ".claude.json",
-                Self::Codex => ".codex/config.toml",
-                Self::OpenCode => ".config/opencode/opencode.json",
-                Self::Cursor => ".cursor/mcp.json",
-            }))
+        let home = std::env::home_dir()
+            .ok_or_else(|| io::Error::other("home directory unavailable"))?;
+        Ok(match self {
+            Self::ClaudeCode => home.join(".claude.json"),
+            Self::Codex => codex_config_path(configured_codex_home().as_deref(), &home),
+            Self::OpenCode => home.join(".config/opencode/opencode.json"),
+            Self::Cursor => home.join(".cursor/mcp.json"),
+        })
     }
 }
+
+/// Resolve the path that a connect/disconnect operation would touch.
+pub fn config_path(host: HostKind, config_path_override: Option<&Path>) -> io::Result<PathBuf> {
+    match config_path_override {
+        Some(path) => Ok(path.to_owned()),
+        None => host.default_path(),
+    }
+}
+
 pub fn connect(
     host: HostKind,
     binary_path: &Path,
     config_path_override: Option<&Path>,
 ) -> io::Result<ConnectOutcome> {
+    connect_with_options(
+        host,
+        binary_path,
+        config_path_override,
+        ConnectOptions::default(),
+    )
+}
+
+pub fn connect_with_options(
+    host: HostKind,
+    binary_path: &Path,
+    config_path_override: Option<&Path>,
+    options: ConnectOptions,
+) -> io::Result<ConnectOutcome> {
     update(
         host,
         Some(binary_path.to_str().ok_or(io::ErrorKind::InvalidInput)?),
         config_path_override,
+        options,
     )
 }
+
 pub fn disconnect(
     host: HostKind,
     config_path_override: Option<&Path>,
 ) -> io::Result<ConnectOutcome> {
-    update(host, None, config_path_override)
+    update(
+        host,
+        None,
+        config_path_override,
+        ConnectOptions::default(),
+    )
 }
-fn update(host: HostKind, binary: Option<&str>, path: Option<&Path>) -> io::Result<ConnectOutcome> {
-    let path = match path {
-        Some(p) => p.to_owned(),
-        None => host.default_path()?,
-    };
+
+const MCP_ARGS: [&str; 1] = ["mcp"];
+const MCP_HEADLESS_ARGS: [&str; 2] = ["mcp", "--headless"];
+
+fn mcp_args(headless: bool) -> &'static [&'static str] {
+    if headless { &MCP_HEADLESS_ARGS } else { &MCP_ARGS }
+}
+
+fn is_mcp_arg_list(args: &[Value]) -> bool {
+    args == [json!("mcp")] || args == [json!("mcp"), json!("--headless")]
+}
+
+fn update(
+    host: HostKind,
+    binary: Option<&str>,
+    path: Option<&Path>,
+    options: ConnectOptions,
+) -> io::Result<ConnectOutcome> {
+    let path = config_path(host, path)?;
     let original = match fs::read_to_string(&path) {
         Ok(s) => Some(s),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
     };
     let next = match host {
-        HostKind::Codex => edit_toml(original.as_deref().unwrap_or(""), binary)?,
-        HostKind::OpenCode => edit_opencode_json(original.as_deref().unwrap_or("{}"), binary)?,
-        HostKind::ClaudeCode | HostKind::Cursor => {
-            edit_json(original.as_deref().unwrap_or("{}"), "mcpServers", binary)?
-        }
+        HostKind::Codex => edit_toml(
+            original.as_deref().unwrap_or(""),
+            binary,
+            options.headless,
+        )?,
+        HostKind::OpenCode => edit_opencode_json(
+            original.as_deref().unwrap_or("{}"),
+            binary,
+            options.headless,
+        )?,
+        HostKind::ClaudeCode | HostKind::Cursor => edit_json(
+            original.as_deref().unwrap_or("{}"),
+            "mcpServers",
+            binary,
+            options.headless,
+        )?,
     };
     let Some(next) = next else {
         return Ok(if binary.is_some() {
@@ -79,6 +155,13 @@ fn update(host: HostKind, binary: Option<&str>, path: Option<&Path>) -> io::Resu
             ConnectOutcome::AlreadyDisconnected
         });
     };
+    if options.dry_run {
+        return Ok(if binary.is_some() {
+            ConnectOutcome::Added
+        } else {
+            ConnectOutcome::Removed
+        });
+    }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -109,6 +192,7 @@ fn update(host: HostKind, binary: Option<&str>, path: Option<&Path>) -> io::Resu
         ConnectOutcome::Removed
     })
 }
+
 fn our_executable(command: &str) -> bool {
     // Only the absolute command emitted by this installation is ours. A
     // wrapper can share both its basename and its arguments with Ripcord.
@@ -123,7 +207,10 @@ fn is_managed_standard(entry: &Value) -> bool {
                 .get("command")
                 .and_then(Value::as_str)
                 .is_some_and(our_executable)
-            && obj.get("args") == Some(&json!(["mcp"]))
+            && obj
+                .get("args")
+                .and_then(Value::as_array)
+                .is_some_and(|args| is_mcp_arg_list(args))
     })
 }
 
@@ -135,7 +222,10 @@ fn is_managed_opencode(entry: &Value) -> bool {
                 .get("command")
                 .and_then(Value::as_array)
                 .is_some_and(|arr| {
-                    arr.len() == 2 && arr[0].as_str().is_some_and(our_executable) && arr[1] == "mcp"
+                    matches!(arr.len(), 2 | 3)
+                        && arr[0].as_str().is_some_and(our_executable)
+                        && arr[1] == "mcp"
+                        && (arr.len() == 2 || arr[2] == "--headless")
                 })
     })
 }
@@ -150,12 +240,18 @@ fn is_managed_toml(item: &Item) -> bool {
                 .and_then(Item::as_value)
                 .and_then(toml_edit::Value::as_array)
                 .is_some_and(|arr| {
-                    arr.len() == 1 && arr.get(0).and_then(|v| v.as_str()) == Some("mcp")
+                    let args: Vec<&str> = arr.iter().filter_map(|v| v.as_str()).collect();
+                    args == ["mcp"] || args == ["mcp", "--headless"]
                 })
     })
 }
 
-fn edit_json(raw: &str, key: &str, binary: Option<&str>) -> io::Result<Option<String>> {
+fn edit_json(
+    raw: &str,
+    key: &str,
+    binary: Option<&str>,
+    headless: bool,
+) -> io::Result<Option<String>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
     if let Some(command) = binary {
@@ -167,7 +263,10 @@ fn edit_json(raw: &str, key: &str, binary: Option<&str>) -> io::Result<Option<St
         if servers.contains_key("ripcord") {
             return Ok(None);
         }
-        servers.insert("ripcord".into(), json!({"command":command,"args":["mcp"]}));
+        servers.insert(
+            "ripcord".into(),
+            json!({"command":command,"args":mcp_args(headless)}),
+        );
     } else {
         let Some(servers) = map.get_mut(key).and_then(Value::as_object_mut) else {
             return Ok(None);
@@ -183,7 +282,11 @@ fn edit_json(raw: &str, key: &str, binary: Option<&str>) -> io::Result<Option<St
     Ok(Some(serde_json::to_string_pretty(&root)? + "\n"))
 }
 
-fn edit_opencode_json(raw: &str, binary: Option<&str>) -> io::Result<Option<String>> {
+fn edit_opencode_json(
+    raw: &str,
+    binary: Option<&str>,
+    headless: bool,
+) -> io::Result<Option<String>> {
     let mut root: Value = serde_json::from_str(raw)?;
     let map = root.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
     if let Some(command) = binary {
@@ -200,9 +303,13 @@ fn edit_opencode_json(raw: &str, binary: Option<&str>) -> io::Result<Option<Stri
         if servers.contains_key("ripcord") {
             return Ok(None);
         }
+        let mut argv = vec![json!(command), json!("mcp")];
+        if headless {
+            argv.push(json!("--headless"));
+        }
         servers.insert(
             "ripcord".into(),
-            json!({"type":"local","command":[command,"mcp"]}),
+            json!({"type":"local","command":argv}),
         );
     } else {
         let Some(mcp) = map.get_mut("mcp").and_then(Value::as_object_mut) else {
@@ -225,7 +332,7 @@ fn edit_opencode_json(raw: &str, binary: Option<&str>) -> io::Result<Option<Stri
     Ok(Some(serde_json::to_string_pretty(&root)? + "\n"))
 }
 
-fn edit_toml(raw: &str, binary: Option<&str>) -> io::Result<Option<String>> {
+fn edit_toml(raw: &str, binary: Option<&str>, headless: bool) -> io::Result<Option<String>> {
     let mut doc = raw
         .parse::<DocumentMut>()
         .map_err(|_| io::ErrorKind::InvalidData)?;
@@ -240,7 +347,12 @@ fn edit_toml(raw: &str, binary: Option<&str>) -> io::Result<Option<String>> {
         }
         let mut entry = Table::new();
         entry["command"] = toml_edit::value(command);
-        entry["args"] = toml_edit::value(["mcp"].into_iter().collect::<toml_edit::Array>());
+        entry["args"] = toml_edit::value(
+            mcp_args(headless)
+                .iter()
+                .copied()
+                .collect::<toml_edit::Array>(),
+        );
         servers.insert("ripcord", Item::Table(entry));
     } else {
         let Some(servers) = doc.get_mut("mcp_servers").and_then(Item::as_table_like_mut) else {
@@ -255,4 +367,103 @@ fn edit_toml(raw: &str, binary: Option<&str>) -> io::Result<Option<String>> {
         }
     }
     Ok(Some(doc.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codex_path_honors_non_empty_codex_home() {
+        let home = Path::new(r"C:\Users\tester");
+        assert_eq!(
+            codex_config_path(None, home),
+            home.join(".codex").join("config.toml")
+        );
+        assert_eq!(
+            codex_config_path(Some(Path::new("")), home),
+            home.join(".codex").join("config.toml")
+        );
+        assert_eq!(
+            codex_config_path(Some(Path::new(r"D:\profiles\codex")), home),
+            Path::new(r"D:\profiles\codex").join("config.toml")
+        );
+    }
+
+    #[test]
+    fn managed_entries_accept_visible_and_headless_forms() {
+        let exe = std::env::current_exe().unwrap();
+        let program = exe.to_str().unwrap();
+        for args in [json!(["mcp"]), json!(["mcp", "--headless"])] {
+            assert!(is_managed_standard(
+                &json!({"command": program, "args": args})
+            ));
+        }
+        for args in [
+            json!([program, "mcp"]),
+            json!([program, "mcp", "--headless"]),
+        ] {
+            assert!(is_managed_opencode(
+                &json!({"type": "local", "command": args})
+            ));
+        }
+    }
+
+    #[test]
+    fn headless_connect_round_trips_and_preserves_existing_tables() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        fs::write(
+            &path,
+            "# keep\n[mcp_servers.other]\ncommand = 'keep'\n",
+        )
+        .unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let options = ConnectOptions {
+            headless: true,
+            dry_run: false,
+        };
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options).unwrap(),
+            ConnectOutcome::Added
+        );
+        let raw = fs::read_to_string(&path).unwrap();
+        let cfg = toml::from_str::<toml::Value>(&raw).unwrap();
+        let args: Vec<&str> = cfg["mcp_servers"]["ripcord"]["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect();
+        assert_eq!(args, ["mcp", "--headless"]);
+        assert_eq!(cfg["mcp_servers"]["other"]["command"].as_str(), Some("keep"));
+        assert_eq!(
+            connect_with_options(HostKind::Codex, &exe, Some(&path), options).unwrap(),
+            ConnectOutcome::AlreadyConnected
+        );
+        assert_eq!(
+            disconnect(HostKind::Codex, Some(&path)).unwrap(),
+            ConnectOutcome::Removed
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), "# keep\n[mcp_servers.other]\ncommand = 'keep'\n");
+    }
+
+    #[test]
+    fn dry_run_does_not_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let exe = std::env::current_exe().unwrap();
+        let outcome = connect_with_options(
+            HostKind::Codex,
+            &exe,
+            Some(&path),
+            ConnectOptions {
+                headless: true,
+                dry_run: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(outcome, ConnectOutcome::Added);
+        assert!(!path.exists());
+    }
 }

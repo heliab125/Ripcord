@@ -2,7 +2,7 @@
 
 use crate::{
     config::{AppConfig, HudAnchor, HudStyle, MemoryStore, SkinId},
-    connect::{self, ConnectOutcome, HostKind},
+    connect::{self, ConnectOptions, ConnectOutcome, HostKind},
     daemon::{DaemonIpc, IpcRequest, IpcResponse, JobRef},
     desktop::DesktopBackend,
     diagnostics::{self, HudSelfCheck},
@@ -71,6 +71,17 @@ pub struct Cli {
     pub command: Option<Command>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum PrintConfigTarget {
+    #[value(alias = "open-code")]
+    Opencode,
+    #[value(name = "claude-code", alias = "claude")]
+    ClaudeCode,
+    Codex,
+    Cursor,
+    Vovy,
+}
+
 #[derive(Subcommand)]
 pub enum Command {
     /// Inspect or explicitly migrate the settings file.
@@ -107,10 +118,17 @@ pub enum Command {
         action: Option<UplinkCommand>,
     },
     /// Register Ripcord with a host.
+    #[command(after_help = examples!("connect codex", "connect codex --headless", "connect codex --dry-run"))]
     Connect {
         host: HostKind,
         #[arg(long)]
         host_config: Option<PathBuf>,
+        /// Register the MCP server with `mcp --headless` (no HUD/overlay process).
+        #[arg(long)]
+        headless: bool,
+        /// Show what would change without writing the host configuration.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Remove the Ripcord registration.
     Disconnect {
@@ -169,11 +187,30 @@ pub enum Command {
         gui: bool,
     },
     /// Serve desktop tools over line-delimited JSON-RPC on standard I/O.
-    #[command(after_help = examples!("mcp --print-config", "mcp --headless", "mcp --config ripcord.example.toml"))]
+    #[command(after_help = examples!("mcp --print-config", "mcp --print-config codex", "mcp --headless"))]
     Mcp {
-        /// Print an OpenCode stdio server configuration and exit.
+        /// Print a host MCP configuration snippet and exit (default: opencode).
+        #[arg(long, num_args = 0..=1, default_missing_value = "opencode", value_enum, value_name = "HOST")]
+        print_config: Option<PrintConfigTarget>,
+        /// Hide the HUD while keeping desktop tools available on a connected display.
         #[arg(long)]
-        print_config: bool,
+        headless: bool,
+    },
+    /// Serve desktop tools over MCP Streamable HTTP on loopback (for Vovy and other MCP clients).
+    #[command(after_help = examples!("mcp-http --port 47825", "mcp-http --port 0", "mcp --print-config vovy"))]
+    McpHttp {
+        /// Loopback address to bind (127.0.0.1 or ::1).
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
+        /// TCP port (0 chooses an ephemeral port).
+        #[arg(long, default_value_t = 47825)]
+        port: u16,
+        /// File containing the bearer token; created with owner-only permissions if missing.
+        #[arg(long)]
+        token_file: Option<PathBuf>,
+        /// Optional file to write listening metadata (host, port, token file path).
+        #[arg(long)]
+        port_file: Option<PathBuf>,
         /// Hide the HUD while keeping desktop tools available on a connected display.
         #[arg(long)]
         headless: bool,
@@ -680,6 +717,18 @@ pub fn dispatch_connect(
 ) -> io::Result<ConnectOutcome> {
     match binary {
         Some(bin) => connect::connect(host, bin, path),
+        None => connect::disconnect(host, path),
+    }
+}
+
+pub fn dispatch_connect_with_options(
+    host: HostKind,
+    binary: Option<&Path>,
+    path: Option<&Path>,
+    options: ConnectOptions,
+) -> io::Result<ConnectOutcome> {
+    match binary {
+        Some(bin) => connect::connect_with_options(host, bin, path, options),
         None => connect::disconnect(host, path),
     }
 }

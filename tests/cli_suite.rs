@@ -2816,3 +2816,98 @@ fn standalone_mcp_discovers_tools_without_model_keys_and_sigint_exits_130() {
     assert_eq!(child.wait().unwrap().code(), Some(130));
     drop(stdin);
 }
+
+#[test]
+fn connect_codex_honors_codex_home_headless_dry_run_and_print_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.toml");
+    let original = "# keep\n[mcp_servers.other]\ncommand = 'keep'\n";
+    std::fs::write(&config, original).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(BIN)
+            .args(args)
+            .env("CODEX_HOME", dir.path())
+            .output()
+            .unwrap()
+    };
+
+    let dry = run(&["--json", "connect", "codex", "--headless", "--dry-run"]);
+    assert!(
+        dry.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dry.stderr)
+    );
+    let dry_json: serde_json::Value = serde_json::from_slice(&dry.stdout).unwrap();
+    assert_eq!(dry_json["dry_run"], true);
+    assert_eq!(dry_json["changed"], true);
+    assert_eq!(dry_json["outcome"], "added");
+    assert_eq!(
+        std::path::Path::new(dry_json["path"].as_str().unwrap()),
+        config.as_path()
+    );
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+
+    let added = run(&["--json", "connect", "codex", "--headless"]);
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&added.stdout).unwrap(),
+        serde_json::json!("added")
+    );
+    let raw = std::fs::read_to_string(&config).unwrap();
+    let parsed: toml::Value = toml::from_str(&raw).unwrap();
+    let args: Vec<&str> = parsed["mcp_servers"]["ripcord"]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    assert_eq!(args, ["mcp", "--headless"]);
+    assert_eq!(
+        parsed["mcp_servers"]["other"]["command"].as_str(),
+        Some("keep")
+    );
+    assert!(raw.starts_with("# keep\n"));
+
+    let again = run(&["--json", "connect", "codex", "--headless"]);
+    assert!(again.status.success());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&again.stdout).unwrap(),
+        serde_json::json!("already_connected")
+    );
+
+    let codex = run(&["mcp", "--print-config", "codex", "--headless"]);
+    assert!(codex.status.success());
+    let codex_text = String::from_utf8(codex.stdout).unwrap();
+    assert!(codex_text.contains("[mcp_servers.ripcord]"));
+    assert!(codex_text.contains("args = [\"mcp\",\"--headless\"]"));
+
+    let vovy = run(&["mcp", "--print-config", "vovy"]);
+    assert!(vovy.status.success());
+    let vovy_json: serde_json::Value = serde_json::from_slice(&vovy.stdout).unwrap();
+    assert_eq!(
+        vovy_json["vovy_custom_mcp"]["url"],
+        "http://127.0.0.1:47825/mcp"
+    );
+    assert_eq!(
+        vovy_json["vovy_custom_mcp"]["start"]["args"],
+        serde_json::json!(["mcp-http", "--port", "47825"])
+    );
+    assert!(
+        vovy_json["vovy_custom_mcp"]["token_file"]
+            .as_str()
+            .unwrap()
+            .ends_with("mcp-http.token")
+    );
+
+    let removed = run(&["--json", "disconnect", "codex"]);
+    assert!(removed.status.success());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&removed.stdout).unwrap(),
+        serde_json::json!("removed")
+    );
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+}

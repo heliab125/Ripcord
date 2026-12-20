@@ -37,7 +37,7 @@
                                        │ MCP Streamable HTTP (JSON-RPC 2.0), Bearer
 ┌──────────────────────────────────────▼───────────────────────────────────────────┐
 │ ripcord mcp-http (Rust — novo subcomando em src/mcp_http.rs)                    │
-│  • POST /mcp: initialize, ping, tools/list, tools/call  • GET /mcp: SSE opcional │
+│  • POST /mcp: initialize/ping/tools/list/tools/call • DELETE sessão • GET = 405  │
 │  • bind 127.0.0.1 (nunca 0.0.0.0)  • Bearer token (32 bytes)  • Host/Origin check│
 │  • mesmo dispatch/Host de src/mcp.rs; anexa ao daemon via IpcHost::attach        │
 └──────────────────────────────────────┬───────────────────────────────────────────┘
@@ -52,19 +52,21 @@
 
 ### A.3 Especificação de `ripcord mcp-http`
 
-**CLI proposta:**
+**CLI implementada (Phases 0–1):**
 ```text
-ripcord mcp-http [--bind 127.0.0.1] [--port 0|8787] [--token-file <path>] [--port-file <path>] [--headless] [--config <TOML>]
+ripcord mcp-http [--bind 127.0.0.1] [--port 47825|0] [--token-file <path>] [--port-file <path>] [--headless] [--config <TOML>]
+ripcord mcp --print-config [opencode|codex|claude-code|cursor|vovy]
 ```
 
-- **Bind:** sempre `127.0.0.1` (ou `[::1]`); recusar qualquer endereço não-loopback.
-- **Porta/token:** porta padrão configurável (ex.: `47825`, ou efêmera `0` gravando porta+token em `%LOCALAPPDATA%\ripcord\mcp-http.json` / `~/.config/ripcord/mcp-http.token` com ACL do dono/0600). Token aleatório de 32 bytes (hex/base64url), comparação em tempo constante.
-- **Auth:** exigir `Authorization: Bearer <token>` em todas as requisições; sem token → `401` JSON **sem** `WWW-Authenticate`/metadata OAuth (para o Vovy permanecer em modo “key” e não tentar OAuth).
-- **Host/Origin:** aceitar somente `Host` loopback na porta correta; rejeitar `Origin` de browser (ausente ou loopback próprio); sem CORS wildcard; sem redirects; limite de corpo (ex.: 16 MiB para respostas com screenshots base64; requisições pequenas).
-- **HTTP MCP Streamable:** `POST /mcp` com `Accept: application/json, text/event-stream`; responder JSON único por requisição (e `202 Accepted` para notificações); `Mcp-Session-Id` opcional (estado por processo); `GET /mcp` SSE opcional ou `405`; validar `MCP-Protocol-Version`; aceitar `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` (default `2025-11-25`).
-- **Métodos:** `initialize` (retornar `capabilities.tools.listChanged=false`, `serverInfo{name:"ripcord",version}`, e `instructions` curtas: observar antes de agir, passar envelope, coordenadas normalizadas, `Confirm` é local), `notifications/initialized` (202), `ping`, `tools/list` (mesmas 6 ferramentas + anotações `readOnlyHint`/`destructiveHint` sugeridas), `tools/call` (mesmo dispatch/erros `-32001/-32002/-32602`).
-- **Concorrência/ordem:** `session_stop` deve ser processado mesmo com `desktop_observe`/`desktop_act` lento pendente (mesmo padrão select/fila do `mcp.rs`); chamadas concorrentes continuam serializadas pelo daemon/single-writer (`Busy`).
-- **Log/auditoria:** JSONL estruturado sem token/screenshot; auditar localmente cada `desktop_act` (tool, session_id, seq, command_id, resultado).
+- **Bind:** sempre loopback (`127.0.0.1`/`localhost` ou `::1`); qualquer outro endereço é recusado com erro antes de abrir o socket. Porta padrão `47825`; `0` escolhe porta efêmera.
+- **Porta/token:** o token padrão fica em `~/.config/ripcord/mcp-http.token` (sobrescrito por `--token-file`), criado com permissão do dono (`0600` em Unix; DACL restrita ao SID do usuário via `icacls` no Windows). São 32 bytes aleatórios do CSPRNG do SO em hex (64 caracteres), comparação em tempo constante; um arquivo existente com menos de 32 caracteres é rejeitado. `--port-file <path>` grava `{pid, host, port, token_file}` em JSON ao subir. `ripcord mcp --print-config vovy` imprime um bloco auxiliar com URL, `token_file` e comando de start.
+- **Auth:** exige `Authorization: Bearer <token>` em toda requisição; sem token ou com token errado → `401` JSON **sem** `WWW-Authenticate`/metadata OAuth (para o Vovy permanecer em modo “key” e não tentar OAuth).
+- **Host/Origin:** aceita somente `Host` loopback na porta correta; rejeita `Origin` de browser (ausente ou loopback próprio); sem CORS wildcard; sem redirects; corpo máximo de 16 MiB.
+- **HTTP MCP Streamable:** `POST /mcp` com `Content-Type: application/json`; responde JSON único por requisição (ou array em batch) e `202 Accepted` sem corpo para notificações. `initialize` cria uma sessão e devolve `Mcp-Session-Id`; requisições seguintes com esse header reutilizam o estado de observação da sessão (sem header, usa uma sessão padrão compartilhada). `DELETE /mcp` descarta a sessão (ou `204` se não houver header). `GET /mcp` retorna `405` com `Allow: POST, DELETE` (SSE não é oferecido; o cliente Streamable HTTP do Vovy aceita `405`). Protocolos aceitos no `initialize`: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` (default `2025-11-25`); o header `MCP-Protocol-Version` não é validado.
+- **Métodos:** `initialize` (retorna `capabilities.tools.listChanged=false`, `serverInfo{name:"ripcord",version}`, e `instructions` curtas: observar antes de agir, passar envelope, coordenadas normalizadas, `Confirm` é local), `notifications/initialized` (202), `ping`, `tools/list` (mesmas 6 ferramentas + anotações MCP), `tools/call` (mesmo dispatch/erros `-32001/-32002/-32602`). Requisições com método desconhecido recebem `-32601`; JSON inválido recebe `-32700`.
+- **Anotações MCP das ferramentas:** `desktop_observe`, `session_status` e `session_resume` têm `readOnlyHint:true`, `destructiveHint:false`, `idempotentHint:true`, `openWorldHint:false`; `desktop_act` e `session_stop` têm `destructiveHint:true` (`desktop_act`: `readOnlyHint:false`, `idempotentHint:false`; `session_stop`: `idempotentHint:true`); `overlay_annotate` não é destrutiva (`readOnlyHint:false`, `destructiveHint:false`). As mesmas anotações e `instructions` valem no `ripcord mcp` stdio.
+- **Concorrência/ordem:** `session_stop` é processado sem esperar o lock da sessão (caminho stateless), então preempta um `desktop_observe`/`desktop_act` lento pendente; demais chamadas da mesma sessão continuam serializadas e o daemon/single-writer segue valendo (`Busy`).
+- **Log/auditoria:** o transporte não grava token, corpo JSON-RPC nem screenshots em log (só a linha de escuta em stderr e `tracing::debug` em erro de conexão). O histórico de execuções continua no ledger de telemetria do daemon (`telemetry/history`, metadados sem payload); não há arquivo de auditoria HTTP separado nesta fase.
 
 **Ferramentas expostas:** as 6 do `ripcord mcp` (`desktop_observe`, `desktop_act`, `overlay_annotate`, `session_status`, `session_resume`, `session_stop`) + opcionalmente ferramentas de integração:
 - `ripcord_ui_open(page)` → abre/foca `ripcord-app` (páginas permitidas: `providers`, `models`, `voice`, `tasks`, `memory`, `integrations`, `doctor`);
@@ -75,11 +77,11 @@ ripcord mcp-http [--bind 127.0.0.1] [--port 0|8787] [--token-file <path>] [--por
 
 ### A.4 Passo a passo no Vovy (sem mudar nada nele)
 
-1. Rodar `ripcord daemon` e `ripcord mcp-http --port 47825` (ou habilitar o bridge no `ripcord-app`).
+1. Rodar `ripcord daemon` e `ripcord mcp-http --port 47825` (ou habilitar o bridge no `ripcord-app`, ainda pendente). `ripcord mcp --print-config vovy` mostra URL, caminho do token e comando de start.
 2. Abrir Vovy → Connections/Connectors → adicionar servidor personalizado:
    - URL: `http://127.0.0.1:47825/mcp`
    - Nome: `Ripcord`
-   - Chave: colar o token do arquivo `mcp-http.token` (o Vovy sonda sem chave, recebe `401`, pede a chave e valida o `initialize` autenticado com `200`).
+   - Chave: colar o token do arquivo `~/.config/ripcord/mcp-http.token` (o Vovy sonda sem chave, recebe `401` sem `WWW-Authenticate`, pede a chave e valida o `initialize` autenticado com `200`).
 3. O Vovy cria o conector “Ripcord” e lista as ferramentas (com namespace do conector). 
 4. Pedir ao agente do Vovy (voz/texto): *“Use o Ripcord para observar a tela e clicar no botão X”*. O cérebro é o modelo da conta Vovy; captura/input/HUD/`Confirm` são do Ripcord local. O gate `Confirm` do Ripcord não pode ser aprovado pelo Vovy/MCP.
 5. Para configuração: *“Abra as configurações do Ripcord”* → `ripcord_ui_open` → `ripcord-app` (Rust) na página pedida.
@@ -101,7 +103,7 @@ ripcord mcp-http [--bind 127.0.0.1] [--port 0|8787] [--token-file <path>] [--por
 - É um shell Chromium customizado (“Owl”, `ChatGPT.exe` 5,1 MB + `chrome.dll` 343 MB) que carrega `resources\app.asar` (processo principal: `.vite/build/early-bootstrap.js`) e `resources\webview.asar` (SPA React). O backend do agente é o **`resources\codex.exe app-server`**, filho via **JSON-RPC/JSONL em stdio** (`-c features.code_mode_host=true app-server …`), com `CODEX_HOME = env ?? ~/.codex`.
 - O app desktop, o Codex CLI e a extensão IDE **compartilham `~/.codex/config.toml`**. O próprio Computer Use nativo do Codex é entregue por servidores MCP stdio (`node_repl`, `cua_repl` → `@oai/sky` → `codex-computer-use.exe`), e o app tem a UI oficial **Settings → MCP servers → Add server** (STDIO ou Streamable HTTP), que grava `mcp_servers.<nome>` via `config/batchWrite` preservando outras entradas.
 - **Prova ao vivo (perfil isolado, sem tocar no `~/.codex` real):** com `CODEX_HOME` temporário contendo `[mcp_servers.ripcord] command='…\Ripcord\target\release\ripcord.exe' args=["mcp","--headless"]`, o `codex.exe app-server` respondeu `initialize` e `mcpServerStatus/list` com o servidor **`ripcord` v0.4.1 e as 6 ferramentas**. Nenhum login ChatGPT/API key foi usado para iniciar/listar o MCP; a autenticação da conta continua no app.
-- O `ripcord connect codex` atual já escreve `[mcp_servers.ripcord] command="<exe>" args=["mcp"]` com `toml_edit`, é idempotente e preserva outras tabelas. **Ressalva:** hoje ele usa `home_dir()/.codex/config.toml` e ignora `CODEX_HOME`; corrigir para respeitar `CODEX_HOME` (e aceitar `--headless`/`--dry-run`) é uma melhoria pequena.
+- O `ripcord connect codex` escreve `[mcp_servers.ripcord] command="<exe>" args=["mcp"]` com `toml_edit`, é idempotente e preserva outras tabelas. **Melhorias já implementadas:** respeita `CODEX_HOME` quando definido e não vazio (senão `~/.codex/config.toml`), aceita `--headless` (grava `args=["mcp","--headless"]`), `--dry-run` (informa `path`/`changed`/`outcome` sem escrever) e `disconnect codex` remove tanto `["mcp"]` quanto `["mcp","--headless"]`; `ripcord mcp --print-config codex` imprime o bloco TOML com `startup_timeout_sec`/`tool_timeout_sec`.
 
 ### B.2 Opção A (recomendada — funciona hoje): registrar `ripcord mcp`
 
@@ -121,7 +123,7 @@ enabled = true
 - **Passos no app:** Settings → MCP servers → Add server → “Connect to a custom MCP” → nome `ripcord` → STDIO → command `...\ripcord.exe` → args `mcp` → Save → **Restart**/nova thread. No compositor, `/mcp` deve listar `ripcord` e suas 6 ferramentas.
 - **Coexistência com o Computer Use nativo:** o modelo pode preferir os plugins nativos `computer-use`/`unified-computer-use` (`node_repl`/`@oai/sky`). Para o Ripcord ser o executor principal, o usuário pode desativar esses plugins nas configurações (o app preserva `plugins.<id>.enabled=false`); não fazer isso por script sem pedir.
 - **Aprovação:** deixar `default_tools_approval_mode = "prompt"` (ou `writes`) para o Codex pedir aprovação no chat **além** do `Confirm` local do Ripcord. `approve`/`auto` removem a aprovação do lado Codex — só usar se o usuário confiar apenas no gate local.
-- **Instruções/anotações MCP (melhoria no Ripcord):** adicionar `instructions` curtas no `initialize` (observar primeiro, passar o envelope, coordenadas normalizadas, `Confirm` é local, use `session_stop`) e `annotations` nas ferramentas (`readOnlyHint: true` para `desktop_observe`/`session_status`/`session_resume`; `destructiveHint: true` para `desktop_act`). Ajuda o modelo a escolher bem e o modo `writes` do Codex a classificar corretamente.
+- **Instruções/anotações MCP (implementadas):** o `initialize` devolve `instructions` curtas (observar primeiro, passar o envelope, coordenadas normalizadas, `Confirm` é local, use `session_stop`) e as ferramentas trazem `annotations` (`readOnlyHint: true` para `desktop_observe`/`session_status`/`session_resume`; `destructiveHint: true` para `desktop_act`/`session_stop`; `overlay_annotate` não destrutiva). Ajuda o modelo a escolher bem e o modo `writes` do Codex a classificar corretamente.
 - **Limitações:** só alcança o agente de threads do Codex/ChatGPT (não o loop de voz RTC do Skydive); superfície de 6 ferramentas de pixel/envelope; threads já abertas antes do registro precisam de nova thread/restart; ferramentas de risco continuam dependendo do `Confirm` local (não aprovar pelo chat).
 
 ### B.3 Opção B (ponte HTTP): `ripcord mcp-http`
@@ -137,6 +139,8 @@ startup_timeout_sec = 30
 tool_timeout_sec = 120
 ```
 O Codex aceita `url` + `bearer_token_env_var`/`http_headers_helper`/`http_headers` e transporte Streamable HTTP (confirmado no schema/UI/docs do app). A mesma instância `ripcord mcp-http` atende Vovy e Codex simultaneamente (single-writer do daemon garante a serialização).
+
+**Prova ao vivo (20/12/2026, perfil `CODEX_HOME` temporário):** com `mcp-http --port 0` (token em arquivo privado) e `[mcp_servers.ripcord] url="http://127.0.0.1:<porta>/mcp" bearer_token_env_var="RIPCORD_MCP_TOKEN"`, o `codex.exe app-server` respondeu `mcpServerStatus/list` com `ripcord` v0.4.1, `authStatus: "bearerToken"`, `httpOrigin` correto e as 6 ferramentas com `annotations` — sem tocar no `~/.codex` real. O probe sem chave recebe `401` sem `WWW-Authenticate`; o `initialize` autenticado devolve `protocolVersion: 2025-11-25`, `instructions` e `Mcp-Session-Id`; `notifications/initialized` → `202`; `GET /mcp` → `405`; `session_stop` encerra a sessão. `http_headers_helper` não foi implementado (não é necessário com `bearer_token_env_var`; o token do arquivo pode ser exportado para essa variável).
 
 ### B.4 Outras opções (ranqueadas)
 
@@ -159,7 +163,7 @@ O Codex aceita `url` + `bearer_token_env_var`/`http_headers_helper`/`http_header
 
 1. Criar um diretório temporário `CODEX_HOME` (ex.: `REA-Lab\skydive-analysis\codex-agent-copy\probe-home`) com `config.toml` contendo apenas `[mcp_servers.ripcord]` + `command`/`args` apontando para `Ripcord\target\release\ripcord.exe` (`args=["mcp","--headless"]` para o teste não abrir HUD).
 2. Chamar `codex.exe app-server` com `CODEX_HOME=<temp>` e enviar JSON-RPC `initialize` + `mcpServerStatus/list` (script `probe-app-server.mjs` já criado em `REA-Lab\skydive-analysis\codex-agent-copy\`); conferir `ripcord` v0.4.1 e as 6 ferramentas.
-3. Testar `ripcord connect codex --host-config <temp>\config.toml` (idempotente, preserva outras tabelas) e `codex.exe mcp list --json` com o perfil temporário.
+3. Testar `ripcord connect codex --host-config <temp>\config.toml [--headless] [--dry-run]` (idempotente, preserva outras tabelas) — ou definir `CODEX_HOME=<temp>` e omitir `--host-config`; `codex.exe mcp list --json` com o perfil temporário confirma o registro.
 4. Só depois, com o app fechado/reiniciável, o usuário aplica no perfil real via Settings UI ou `ripcord connect codex`.
 
 ### B.7 Critérios de aceite da integração ChatGPT/Codex
@@ -174,14 +178,14 @@ O Codex aceita `url` + `bearer_token_env_var`/`http_headers_helper`/`http_header
 
 ## Parte C — Resumo do que implementar no Ripcord (mantendo tudo em Rust)
 
-| Ordem | Item | Onde | Tamanho |
-|---|---|---|---|
-| 1 | `ripcord connect codex`: respeitar `CODEX_HOME`, opção `--headless`/`--dry-run`, `mcp --print-config codex` | `src/connect/mod.rs`, `src/cli/mod.rs` | S |
-| 2 | `mcp.rs`: `instructions` no `initialize` + `annotations` (`readOnlyHint`/`destructiveHint`) nas tools | `src/mcp.rs` | S |
-| 3 | `ripcord mcp-http`: Streamable HTTP loopback + Bearer + `401/403` para modo key do Vovy + `tools/list/call` + auditoria | `src/mcp_http.rs`, `src/cli/mod.rs`, `src/main.rs` | M |
-| 4 | `ripcord-app` (GUI Rust/egui): telas da página 03, incluindo Integrações (Codex/Vovy) com instalação com backup e botão de abrir URL/token do bridge | `crates/ripcord-app/` | M–L |
-| 5 | Descoberta de modelos/provedores + `EnvFileStore` em processo (nunca via IPC/argv) + teste de conexão assíncrono | `src/models/discover.rs`, `crates/ripcord-app/` | M |
-| 6 | Hotkey global/PTT e Task Pill/Notice Pill (inspirados em comportamento, arte/textos próprios) | `src/desktop/win32/`, `src/overlay/`, `crates/ripcord-app/` | M–L |
-| 7 | Testes: `mcp-http` (probe Vovy `2025-11-25` sem chave → 401; com chave → 200; `tools/list`/`tools/call`), `connect codex` com `CODEX_HOME`, agente Codex em perfil temporário | `tests/` | M |
+| Ordem | Item | Onde | Tamanho | Status (20/12/2026) |
+|---|---|---|---|---|
+| 1 | `ripcord connect codex`: respeitar `CODEX_HOME`, opção `--headless`/`--dry-run`, `mcp --print-config codex|vovy` | `src/connect/mod.rs`, `src/cli/mod.rs`, `src/main.rs` | S | **Feito** |
+| 2 | `mcp.rs`: `instructions` no `initialize` + `annotations` (`readOnlyHint`/`destructiveHint`) nas tools | `src/mcp.rs` | S | **Feito** (stdio e HTTP) |
+| 3 | `ripcord mcp-http`: Streamable HTTP loopback + Bearer + `401` sem OAuth para modo key do Vovy + `tools/list/call` + sessões + stop preemptivo | `src/mcp_http.rs`, `src/cli/mod.rs`, `src/main.rs`, `src/lib.rs` | M | **Feito** (SSE/`GET` = 405; auditoria via ledger do daemon; ferramentas extras `ripcord_ui_open`/`ripcord_doctor` adiadas para a GUI) |
+| 4 | `ripcord-app` (GUI Rust/egui): telas da página 03, incluindo Integrações (Codex/Vovy) com instalação com backup e botão de abrir URL/token do bridge | `crates/ripcord-app/` | M–L | **Pendente (próxima fase)** |
+| 5 | Descoberta de modelos/provedores + `EnvFileStore` em processo (nunca via IPC/argv) + teste de conexão assíncrono | `src/models/discover.rs`, `crates/ripcord-app/` | M | Pendente (GUI) |
+| 6 | Hotkey global/PTT e Task Pill/Notice Pill (inspirados em comportamento, arte/textos próprios) | `src/desktop/win32/`, `src/overlay/`, `crates/ripcord-app/` | M–L | Pendente (GUI) |
+| 7 | Testes: `mcp-http` (probe Vovy `2025-11-25` sem chave → 401; com chave → 200; `tools/list`/`tools/call`), `connect codex` com `CODEX_HOME`, agente Codex em perfil temporário | `tests/mcp_http_suite.rs`, `tests/cli_suite.rs`, `src/connect/mod.rs`, `src/mcp_http.rs` | M | **Feito** (unitários + integração + sondas ao vivo Vovy-style e Codex HTTP em `CODEX_HOME` temporário) |
 
 **Evidências:** `REA-Lab\notes\10-codex-agente-integracao.md` (integração Codex/Vovy), `08-skydive-host.md` (host/bridge), `09-skydive-ux-spec.md` (UX/dados/spec), `07-skydive-native.md` (binários nativos) e artefatos em `REA-Lab\skydive-analysis\`.

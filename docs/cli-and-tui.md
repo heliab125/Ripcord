@@ -1,6 +1,6 @@
 # CLI, TUI Console, MCP, and Local ACP Guide
 
-Ripcord `v0.4.1` gives you three interchangeable ways to work: an interactive terminal console (`ripcord ui`), 19 scriptable CLI subcommands (all supporting `--json`), and native MCP / local ACP integrations.
+Ripcord `v0.4.1` gives you three interchangeable ways to work: an interactive terminal console (`ripcord ui`), 20 scriptable CLI subcommands (all supporting `--json`), and native MCP (stdio and loopback HTTP) / local ACP integrations.
 
 ## 1. Terminal console (`ripcord ui`)
 
@@ -18,7 +18,7 @@ Run `ripcord ui` in any terminal (works locally and over SSH):
 
 ![Ripcord v0.4 terminal console Models view](../assets/ripcord-tui-models.png)
 
-## 2. Full CLI reference (19 commands)
+## 2. Full CLI reference
 
 Every command accepts `--json` for scripting and agent callers, plus `--config <TOML>`, `--locale`, `--hud-style`, `--hud-anchor`, `--hud-scale`, `--skin`, and `--session <wayland|x11>`.
 
@@ -27,7 +27,7 @@ Every command accepts `--json` for scripting and agent callers, plus `--config <
 | **Console & interactive** | `ripcord ui`<br>`ripcord run [--prompt TEXT] [--text-only] [--headless]` | Open the terminal console or start a direct voice/text session. |
 | **Daemon, session & recording** | `ripcord daemon start\|stop\|status\|run\|logs`<br>`ripcord session status\|pause\|resume\|stop\|reset`<br>`ripcord record start\|status\|stop` | Manage the single-writer background service, inspect or control the live session, or toggle default-off local screen recording. |
 | **Config & models** | `ripcord config show\|migrate`<br>`ripcord provider list\|add\|edit\|remove\|route\|test`<br>`ripcord credential list\|set\|remove` | Inspect/migrate `ripcord.toml`, wire named providers to roles, test reachability without leaking secrets, and store keys privately via stdin. |
-| **Host integration & MCP** | `ripcord connect <claude-code\|codex\|opencode\|cursor>`<br>`ripcord disconnect <host>`<br>`ripcord mcp [--headless] [--print-config]` | Register/remove Ripcord cleanly in coding agent configs, or serve the 6 desktop tools over JSON-RPC stdio. |
+| **Host integration & MCP** | `ripcord connect <claude-code\|codex\|opencode\|cursor> [--headless] [--dry-run]`<br>`ripcord disconnect <host>`<br>`ripcord mcp [--headless] [--print-config [HOST]]`<br>`ripcord mcp-http [--bind 127.0.0.1] [--port 47825\|0] [--token-file PATH] [--port-file PATH] [--headless]` | Register/remove Ripcord cleanly in coding agent configs, print host snippets (`opencode`, `codex`, `claude-code`, `cursor`, `vovy`), or serve the 6 desktop tools over stdio or loopback Streamable HTTP + Bearer token. |
 | **Local ACP uplinks** | `ripcord uplink list\|prompt\|cancel\|steer\|progress` | List auto-detected local ACP CLI agents, send jobs, steer active jobs, inspect cursor-based progress, or cancel running work. |
 | **Memory & diagnostics** | `ripcord memory list\|add\|forget\|edit\|reload`<br>`ripcord self-check`<br>`ripcord doctor [--all-routes] [--auth]` | Manage private persistent memory, test local capture/HUD/input monitoring, and check environment health. |
 | **Records & benchmarks** | `ripcord usage [--days N]`<br>`ripcord history [--days N]`<br>`ripcord bench --output <DIR> [--gui]`<br>`ripcord register [--overwrite]` | Summarize token usage and cost, list recorded runs, benchmark capture/models, or register KWin Wayland desktop authorization. |
@@ -78,4 +78,18 @@ If any are found, Ripcord lists them dynamically under setup step 2 (machines wi
 | `session_resume` | Resume a paused or stopped session explicitly. |
 | `session_stop` | Halt automation, release held inputs, and flush pending audio immediately. |
 
-Pass `--headless` to keep desktop tools available without rendering the floating HUD pill.
+Pass `--headless` to keep desktop tools available without rendering the floating HUD pill. `ripcord connect` only edits Ripcord's own entry; for Codex it resolves `CODEX_HOME` (when set and non-empty) or `~/.codex/config.toml`, and `--dry-run` reports the path and outcome without writing.
+
+### Loopback HTTP bridge (`ripcord mcp-http`)
+
+For MCP clients that cannot launch stdio servers (for example Vovy custom connectors), `ripcord mcp-http` serves the same six tools over Streamable HTTP on loopback:
+
+```sh
+ripcord mcp-http --port 47825
+# or: ripcord mcp --print-config vovy
+```
+
+- Binds only `127.0.0.1`/`::1` (default port `47825`, `0` picks an ephemeral port); `--port-file` writes `{pid, host, port, token_file}` JSON.
+- Requires `Authorization: Bearer <token>` on every request. The token is 32 random bytes (64 hex chars) loaded from `--token-file` (default `~/.config/ripcord/mcp-http.token`), created owner-only when missing. Missing/wrong credentials return `401` JSON without `WWW-Authenticate`, so clients such as Vovy use key mode instead of OAuth discovery.
+- `POST /mcp` handles `initialize`, `notifications/initialized` (`202`), `ping`, `tools/list` and `tools/call`; `Mcp-Session-Id` binds per-connection observation state, `DELETE /mcp` drops a session and `GET /mcp` returns `405` (SSE is not offered). `session_stop` bypasses the per-session lock so it can preempt a slow capture or action.
+- `Host` must be the loopback authority and browser `Origin` headers are rejected; request bodies are capped at 16 MiB. Tokens, screenshots and JSON-RPC payloads are never logged by the transport; execution history remains in the daemon telemetry ledger.

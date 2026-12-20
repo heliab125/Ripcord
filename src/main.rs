@@ -8,10 +8,10 @@ use clap::Parser;
 use ripcord::{
     audio, bench,
     cli::{
-        Cli, Command, DaemonCommand, DaemonProcess, ExitStatusCode, bare_command, dispatch_config,
-        dispatch_credentials, dispatch_management, dispatch_provider, dispatch_record,
-        dispatch_session, dispatch_uplink, ipc_error_exit, ipc_output, machine_error,
-        print_result_localized,
+        Cli, Command, DaemonCommand, DaemonProcess, ExitStatusCode, PrintConfigTarget,
+        bare_command, dispatch_config, dispatch_credentials, dispatch_management,
+        dispatch_provider, dispatch_record, dispatch_session, dispatch_uplink, ipc_error_exit,
+        ipc_output, machine_error, print_result_localized,
     },
     config::{AppConfig, CredentialsStore, EnvFileStore, MemoryStore, default_config_dir},
     control::{self, ControlHandle, ControlRuntime, DesktopClaim, ExecutionMode},
@@ -20,9 +20,9 @@ use ripcord::{
         spawn_ipc_server, watch::Watcher,
     },
     desktop::{self, DesktopBackend},
-    host::{HostError, IpcHost},
+    host::{Host, HostError, IpcHost},
     i18n::{I18nCatalog, Locale, MsgKey},
-    mcp,
+    mcp, mcp_http,
     models::{
         BrainPlan, Catalog, DecisionPlan, ModelBundle, ModelError, RoutePlan, SessionMeter,
         routing::RoutingConfig,
@@ -47,13 +47,34 @@ fn default_toml_path() -> Result<PathBuf, Error> {
         .join("ripcord.toml"))
 }
 
+fn mcp_http_options(
+    bind: &str,
+    port: u16,
+    token_file: Option<PathBuf>,
+    port_file: Option<PathBuf>,
+) -> Result<mcp_http::HttpOptions, Error> {
+    let bind = mcp_http::parse_bind(bind)?;
+    let token_file = match token_file {
+        Some(path) => path,
+        None => mcp_http::default_token_path().ok_or("Home directory unavailable")?,
+    };
+    Ok(mcp_http::HttpOptions {
+        bind,
+        port,
+        token_file,
+        port_file,
+        max_body_bytes: mcp_http::DEFAULT_MAX_BODY_BYTES,
+    })
+}
+
 #[cfg(any(target_os = "macos", test))]
 fn needs_appkit(cli: &Cli) -> bool {
     match &cli.command {
         Some(Command::Mcp {
             print_config,
             headless,
-        }) => !print_config && !headless,
+        }) => print_config.is_none() && !headless,
+        Some(Command::McpHttp { headless, .. }) => !headless,
         Some(Command::Run { headless, .. }) => !headless,
         Some(Command::Doctor { .. })
         | Some(Command::SelfCheck)
@@ -258,7 +279,7 @@ async fn launch(
     let claim = if local { desktop_claim(&app)? } else { None };
     let root = default_config_dir().ok_or("Home directory unavailable")?;
     let store = EnvFileStore::new(root.join("env"));
-    let mcp = matches!(command, Command::Mcp { .. });
+    let mcp = matches!(command, Command::Mcp { .. } | Command::McpHttp { .. });
     if resident || mcp {
         configure_host_roles(&mut app, &store, mcp)?;
     }
@@ -285,7 +306,9 @@ async fn launch(
     let ledger = Arc::new(JsonlLedger::new(root.join("telemetry"))?);
     let (models, runtime, decision) = bind_runtime(&app, &store, ledger.clone())?;
     let headless = match command {
-        Command::Mcp { headless, .. } => *headless || !desktop.capabilities().capture,
+        Command::Mcp { headless, .. } | Command::McpHttp { headless, .. } => {
+            *headless || !desktop.capabilities().capture
+        }
         Command::Run { headless, .. } => *headless,
         _ => false,
     };
@@ -615,7 +638,9 @@ fn open_private_log(path: &std::path::Path) -> io::Result<std::fs::File> {
 /// on a terminal: stdin carries the protocol, so a prompt would corrupt it.
 #[cfg(target_os = "linux")]
 fn may_ask(command: &Command, stdin_is_terminal: bool, stderr_is_terminal: bool) -> bool {
-    !matches!(command, Command::Mcp { .. }) && stdin_is_terminal && stderr_is_terminal
+    !matches!(command, Command::Mcp { .. } | Command::McpHttp { .. })
+        && stdin_is_terminal
+        && stderr_is_terminal
 }
 
 /// What to do about the session decision. Free of I/O so the policy can be tested.
@@ -713,7 +738,7 @@ fn linux_desktop(command: &Command) -> Result<Arc<dyn DesktopBackend>, Error> {
     // These can run without a display, for conversation and tool discovery.
     let optional_display = matches!(
         command,
-        Command::Mcp { .. } | Command::Run { headless: true, .. }
+        Command::Mcp { .. } | Command::McpHttp { .. } | Command::Run { headless: true, .. }
     );
     let may_ask = may_ask(
         command,
@@ -1045,6 +1070,18 @@ async fn execute(mut cli: Cli) -> Result<(), Error> {
                     tracing::info!("MCP ready over resident daemon IPC");
                     Ok(mcp::serve_stdio_over_ipc(host).await?)
                 }
+                Command::McpHttp {
+                    bind,
+                    port,
+                    token_file,
+                    port_file,
+                    ..
+                } => {
+                    let options = mcp_http_options(&bind, port, token_file, port_file)?;
+                    let host: Arc<dyn Host> = Arc::new(host.clone());
+                    tracing::info!("MCP HTTP ready over resident daemon IPC");
+                    Ok(mcp_http::serve(host, options).await?)
+                }
                 Command::Run { prompt, .. } => interactive::attached(host, prompt).await,
                 _ => unreachable!(),
             }
@@ -1101,6 +1138,18 @@ async fn execute(mut cli: Cli) -> Result<(), Error> {
                 tracing::info!("MCP ready on standard I/O");
                 mcp::serve_stdio(host.unwrap()).await?;
             }
+            Command::McpHttp {
+                bind,
+                port,
+                token_file,
+                port_file,
+                ..
+            } => {
+                let options = mcp_http_options(&bind, port, token_file, port_file)?;
+                let host: Arc<dyn Host> = Arc::new(host.unwrap().clone());
+                tracing::info!("MCP HTTP ready on loopback");
+                mcp_http::serve(host, options).await?;
+            }
             _ => unreachable!(),
         }
         Ok::<_, Error>(())
@@ -1139,6 +1188,7 @@ fn start(cli: Cli) -> Result<(), Error> {
             Command::Daemon(DaemonCommand::Run)
                 | Command::Run { .. }
                 | Command::Mcp { .. }
+                | Command::McpHttp { .. }
                 | Command::Bench { .. }
         )
     );
@@ -1166,11 +1216,14 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
         })?);
     }
     // Printing a config must not start AppKit, initialize a desktop, or read credentials.
-    if let Some(Command::Mcp {
-        print_config: true,
-        headless,
-    }) = cli.command
-    {
+    let print_config = match &cli.command {
+        Some(Command::Mcp {
+            print_config: Some(target),
+            headless,
+        }) => Some((*target, *headless)),
+        _ => None,
+    };
+    if let Some((target, headless)) = print_config {
         #[cfg(target_os = "linux")]
         if cli.forget_session {
             // Printing changes nothing, so forgetting would silently not happen.
@@ -1180,10 +1233,8 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
                     .into(),
             );
         }
-        let mut command = vec![
-            std::env::current_exe()?.canonicalize()?,
-            PathBuf::from("mcp"),
-        ];
+        let exe = std::env::current_exe()?.canonicalize()?;
+        let mut command = vec![exe.clone(), PathBuf::from("mcp")];
         if headless {
             command.push(PathBuf::from("--headless"));
         }
@@ -1213,12 +1264,60 @@ fn dispatch(mut cli: Cli) -> Result<(), Error> {
                 PathBuf::from(scale.to_string()),
             ]);
         }
-        let config = serde_json::json!({"mcp":{"servers":{"ripcord":{
-            "type":"local", "command":serde_json::to_value(command)?
-        }}}});
+        let exe_text = exe.to_string_lossy().into_owned();
+        let args: Vec<String> = command
+            .iter()
+            .skip(1)
+            .map(|part| part.to_string_lossy().into_owned())
+            .collect();
         let mut stdout = io::stdout().lock();
-        serde_json::to_writer_pretty(&mut stdout, &config)?;
-        writeln!(stdout)?;
+        match target {
+            PrintConfigTarget::Opencode => {
+                let config = serde_json::json!({"mcp":{"servers":{"ripcord":{
+                    "type":"local", "command":serde_json::to_value(command)?
+                }}}});
+                serde_json::to_writer_pretty(&mut stdout, &config)?;
+                writeln!(stdout)?;
+            }
+            PrintConfigTarget::Codex => {
+                let quoted = toml::Value::String(exe_text).to_string();
+                let args = serde_json::to_string(&args)?;
+                writeln!(
+                    stdout,
+                    "[mcp_servers.ripcord]\ncommand = {quoted}\nargs = {args}\nstartup_timeout_sec = 30\ntool_timeout_sec = 120\nenabled = true"
+                )?;
+            }
+            PrintConfigTarget::ClaudeCode | PrintConfigTarget::Cursor => {
+                let config = serde_json::json!({"mcpServers":{"ripcord":{
+                    "command":exe_text, "args":args
+                }}});
+                serde_json::to_writer_pretty(&mut stdout, &config)?;
+                writeln!(stdout)?;
+            }
+            PrintConfigTarget::Vovy => {
+                let token_file = mcp_http::default_token_path();
+                let mut start_args = vec!["mcp-http".to_owned(), "--port".to_owned(), "47825".to_owned()];
+                if headless {
+                    start_args.push("--headless".to_owned());
+                }
+                let config = serde_json::json!({
+                    "vovy_custom_mcp": {
+                        "name": "Ripcord",
+                        "url": "http://127.0.0.1:47825/mcp",
+                        "transport": "http",
+                        "auth": "bearer",
+                        "token_file": token_file,
+                        "start": {
+                            "command": exe_text,
+                            "args": start_args
+                        },
+                        "note": "Run the start command, copy the token from token_file, and add the URL plus key in Vovy > Connections > Add custom server."
+                    }
+                });
+                serde_json::to_writer_pretty(&mut stdout, &config)?;
+                writeln!(stdout)?;
+            }
+        }
         return Ok(());
     }
     // Keep both the JSON-RPC channel and third-party protocol payloads out of logs.
@@ -1305,7 +1404,7 @@ mod tests {
     #[test]
     fn mcp_never_asks_even_on_a_terminal_but_interactive_commands_do() {
         let mcp = Command::Mcp {
-            print_config: false,
+            print_config: None,
             headless: false,
         };
         let run = Command::Run {

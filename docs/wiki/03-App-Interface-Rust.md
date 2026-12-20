@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Núcleo/agente | 5 papéis (`speech`, `brain`, `decide`, `motor`, `verify`), captura/input nativos, overlay HUD, gravação, memória, watch, telemetria local | `src/models/`, `src/control/`, `src/desktop/`, `src/overlay/`, `src/recording/`, `src/telemetry/` |
 | Daemon | Processo residente único (`DesktopClaim`), IPC local via named pipe `\\.\pipe\ripcord-ipc-<user>` (Windows) ou socket Unix, protocolo JSON versionado | `src/daemon/ipc.rs`, `src/daemon/server.rs`, `src/host/ipc.rs` |
-| Entradas | CLI com 19 comandos e `--json`; TUI `ripcord ui` (ratatui) em 4 views (`Live`, `Models`, `Activity`, `System`); `ripcord mcp` (stdio, 6 ferramentas); `ripcord connect`; uplinks ACP locais | `src/cli/`, `src/tui/`, `src/mcp.rs`, `src/connect/`, `src/daemon/acp.rs` |
+| Entradas | CLI com 20 comandos (inclui `mcp-http`) e `--json`; TUI `ripcord ui` (ratatui) em 4 views (`Live`, `Models`, `Activity`, `System`); `ripcord mcp` (stdio, 6 ferramentas) e `ripcord mcp-http` (Streamable HTTP loopback + Bearer); `ripcord connect`; uplinks ACP locais | `src/cli/`, `src/tui/`, `src/mcp.rs`, `src/mcp_http.rs`, `src/connect/`, `src/daemon/acp.rs` |
 | Configuração | `ripcord.toml` (`version = 1`), preservação de comentários em edições programáticas, credenciais em `~/.config/ripcord/env` (0600) ou variáveis de ambiente | `src/config/mod.rs`, `src/config/persist.rs`, `src/config/credentials.rs` |
 | Overlay nativo | HUD em camadas (pill, companion, cards de `Confirm`), escalas HiDPI, tray | `src/overlay/win32.rs`, `src/overlay/render.rs`, `src/tray/` |
 | i18n | 7 idiomas na TUI/CLI | `src/i18n/` |
@@ -95,7 +95,7 @@ flowchart LR
 | Alterar modo/pacing/HUD/locale/skin/mute em runtime | `IpcRequest::UpdateSettings(RuntimeSettingsPatch)` + persistir TOML | Já existe; aplicar ao vivo e persistir para o próximo start |
 | Memória / uplinks / gravação | `IpcRequest::{Memory*,Uplink*,Record*}` | Já existem |
 | Diagnóstico | `ripcord::doctor` (ou CLI `doctor --json`) | Renderizar checks e `fix` |
-| Integrações | `ripcord::connect::{connect,disconnect}` + `toml_edit` | Só altera a própria entrada; backup; respeitar `CODEX_HOME` (corrigir `connect codex` atual, que usa só `~/.codex`) |
+| Integrações | `ripcord::connect::{connect_with_options,disconnect,config_path}` + `toml_edit` | Só altera a própria entrada; `CODEX_HOME` já respeitado no núcleo; a GUI deve oferecer backup antes de editar e mostrar o diff/status |
 | Abrir/focar UI via Vovy/agente | novo `ripcord_ui_open` no `mcp-http` → processo `ripcord-app --page <nome>` | Whitelist de páginas |
 
 Para evitar validação duplicada, extrair funções puras de `src/cli/management.rs`/`src/config/persist.rs` (ex.: `apply_provider_edit`, `validate_routes`) e chamá-las na CLI, na TUI e no `ripcord-app`. O único acréscimo de protocolo recomendado no daemon é opcional e não secreto: um `ReloadConfig`/`ActiveRoute` se o daemon passar a cachear rotas; caso contrário, a rota nova vale na próxima sessão.
@@ -287,7 +287,7 @@ Ripcord/
 | **F0 — Fundação (1–2 dias)** | Novo crate `ripcord-app` (eframe) + cliente IPC (status/sessão) + leitura de `AppConfig`; shell com sidebar/barra de status; tela Visão geral; i18n básico | `cargo run -p ripcord-app` mostra daemon/config atuais; botão Stop funciona | Pequeno |
 | **F1 — Provedores/Modelos/Credenciais (3–5 dias)** | `ripcord::models::discover_models`; telas Provedores/Modelos/Credenciais ligadas a `dispatch_provider`/`save_model_edit`/`EnvFileStore`; onboarding passos 3–4; testes de validação/persistência | Usuário adiciona provedor, busca/escolhe modelo, testa, troca rota `brain` pela GUI sem editar TOML | Médio |
 | **F2 — Segurança/Voz/HUD/Diagnóstico (2–4 dias)** | Telas Controle, Voz & HUD, Diagnóstico, Config TOML com validação/diff/backup; `UpdateSettings` em runtime | Paridade funcional com a TUI + preview de HUD e doctor visual | Médio |
-| **F3 — Histórico/Memória/Integrações (2–3 dias)** | Telas Atividade/Uso/Memória/Integrações; `ripcord mcp-http` + cartão Vovy (URL/token) + instalador `[mcp_servers.ripcord]` (Codex) | Ponte Vovy funcionando; agente ChatGPT/Codex consumindo `ripcord mcp` | Médio |
+| **F3 — Histórico/Memória/Integrações (2–3 dias)** | Telas Atividade/Uso/Memória/Integrações; ponte `ripcord mcp-http` (já implementada no binário principal, com `connect codex --headless/--dry-run`, `CODEX_HOME` e `mcp --print-config`) + cartão Vovy (URL/token) + instalador `[mcp_servers.ripcord]` (Codex) | Ponte Vovy funcionando; agente ChatGPT/Codex consumindo `ripcord mcp` | Médio |
 | **F4 — Polimento (2–3 dias)** | Acessibilidade, atalhos, atalho global/PTT, empacotamento Windows (ícone/instalador opcional), testes E2E, documentação de usuário | Release `ripcord-app` + docs | Médio |
 
 Critérios de aceite mínimos: (1) nenhuma operação exige editar TOML; (2) TOML gerado é idêntico ao da CLI/TUI para as mesmas operações; (3) segredos nunca aparecem em logs/JSON/respostas; (4) `cargo test --workspace` verde; (5) binário principal `ripcord` mantém tamanho/comportamento.

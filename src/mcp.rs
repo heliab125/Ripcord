@@ -22,6 +22,43 @@ use crate::{
     ui_copy::ERR_MCP_BLOCKED,
 };
 
+/// Short, self-contained MCP initialization guidance (<= 512 chars recommended).
+pub const MCP_INSTRUCTIONS: &str = "Ripcord controls the local desktop. Call desktop_observe first and pass its envelope to desktop_act. Coordinates are normalized 0..1 within the full capture bounds. Use overlay_annotate to highlight regions. Risky actions pause for a local Confirm click that no MCP client can approve. Call session_stop to halt immediately.";
+
+/// Per-connection MCP state shared by the stdio and HTTP transports.
+pub struct McpHandler {
+    last: Option<SentView>,
+}
+
+impl Default for McpHandler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl McpHandler {
+    pub fn new() -> Self {
+        Self { last: None }
+    }
+
+    /// Handle one JSON-RPC request value; notifications return `None`.
+    pub async fn handle(&mut self, host: &dyn Host, request: Value) -> Option<Value> {
+        frame(host, Packet::Request(request), &mut self.last).await
+    }
+}
+
+/// Handle one request without a retained differential view (used for session_stop).
+pub async fn handle_stateless(host: &dyn Host, request: Value) -> Option<Value> {
+    let mut last = None;
+    frame(host, Packet::Request(request), &mut last).await
+}
+
+/// True for a `tools/call` request targeting `session_stop`.
+pub fn is_stop_request(value: &Value) -> bool {
+    value.get("method").and_then(Value::as_str) == Some("tools/call")
+        && value["params"]["name"] == "session_stop"
+}
+
 #[derive(Debug, Error)]
 pub enum McpError {
     #[error("MCP is unavailable")]
@@ -179,12 +216,18 @@ async fn dispatch(
         "initialize" => {
             let version = params["protocolVersion"]
                 .as_str()
-                .filter(|v| matches!(*v, "2024-11-05" | "2025-03-26" | "2025-06-18"))
+                .filter(|v| {
+                    matches!(
+                        *v,
+                        "2024-11-05" | "2025-03-26" | "2025-06-18" | "2025-11-25"
+                    )
+                })
                 .unwrap_or("2025-11-25");
             Ok(json!({
                 "protocolVersion":version,
                 "capabilities":{"tools":{"listChanged":false}},
-                "serverInfo":{"name":"ripcord","version":env!("CARGO_PKG_VERSION")}
+                "serverInfo":{"name":"ripcord","version":env!("CARGO_PKG_VERSION")},
+                "instructions":MCP_INSTRUCTIONS
             }))
         }
         "ping" => Ok(json!({})),
@@ -249,20 +292,20 @@ fn tools() -> Value {
             "properties":{"intent":{"type":"string","description":"Use open_url, launch_app, focus_window or clipboard_paste for native operations."},"target":text,"expected_effect":text}}}});
     let empty = json!({"type":"object","properties":{},"additionalProperties":false});
     json!([
-        {"name":"desktop_observe","description":"Capture a HUD-free JPEG. Optional roi crops virtual desktop pixels before max_size scaling. Keep using full source bounds for normalized desktop_act points.","inputSchema":{
+        {"name":"desktop_observe","description":"Capture a HUD-free JPEG. Optional roi crops virtual desktop pixels before max_size scaling. Keep using full source bounds for normalized desktop_act points.","annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},"inputSchema":{
             "type":"object","additionalProperties":false,"properties":{
                 "monitor_id":{"type":"string","minLength":1},
                 "max_size":{"type":"array","items":positive,"minItems":2,"maxItems":2},
                 "roi":rect,
                 "since_observation_id":{"type":"integer","minimum":0,"description":"Pass the latest observation ID from this connection to omit unchanged images."}
             }}},
-        {"name":"desktop_act","description":"Submit one action or update with the observed envelope. Guide blocks desktop input. DryRun returns a plan. StepConfirm and destructive actions require local confirmation.","inputSchema":{
+        {"name":"desktop_act","description":"Submit one action or update with the observed envelope. Guide blocks desktop input. DryRun returns a plan. StepConfirm and destructive actions require local confirmation.","annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":false},"inputSchema":{
             "type":"object","properties":{"envelope":envelope,"action":action,"update":update},"additionalProperties":false}},
-        {"name":"overlay_annotate","description":"Append shapes on the captured desktop, including in Guide. An empty list clears the canvas. Unavailable during review.","inputSchema":{
+        {"name":"overlay_annotate","description":"Append shapes on the captured desktop, including in Guide. An empty list clears the canvas. Unavailable during review.","annotations":{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false},"inputSchema":{
             "type":"object","properties":{"envelope":envelope,"base_revision":number,"shapes":{"type":"array","items":shape}},"required":["shapes"],"additionalProperties":false}},
-        {"name":"session_status","description":"Read the current session state and revision counters.","inputSchema":empty},
-        {"name":"session_resume","description":"Check whether local control has resumed. This read-only check cannot clear a pause, stop, edit or pending review.","inputSchema":empty},
-        {"name":"session_stop","description":"Stop automation, release held input and flush audio.","inputSchema":empty}
+        {"name":"session_status","description":"Read the current session state and revision counters.","annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},"inputSchema":empty},
+        {"name":"session_resume","description":"Check whether local control has resumed. This read-only check cannot clear a pause, stop, edit or pending review.","annotations":{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},"inputSchema":empty},
+        {"name":"session_stop","description":"Stop automation, release held input and flush audio.","annotations":{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false},"inputSchema":empty}
     ])
 }
 
